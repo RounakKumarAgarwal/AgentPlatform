@@ -1,0 +1,12 @@
+node_modules
+dist
+.output
+.vinext
+.next
+.git
+.env*
+evidence
+coverage
+*.pem
+*.key
+*.p12
