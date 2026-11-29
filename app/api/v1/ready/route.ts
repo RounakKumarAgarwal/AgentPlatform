@@ -2,6 +2,8 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const url = process.env.DATABASE_URL;
   if (!url) return Response.json({ status: "unavailable" }, { status: 503 });

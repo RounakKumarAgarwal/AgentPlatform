@@ -44,7 +44,7 @@ spec:
   pluginConfiguration:
     name: barman-cloud.cloudnative-pg.io
 EOF
-kubectl -n "$ns" wait backup/ci-barman --for=jsonpath='{.status.phase}'=completed --timeout=900s
+kubectl -n "$ns" wait backups.postgresql.cnpg.io/ci-barman --for=jsonpath='{.status.phase}'=completed --timeout=900s
 # A second write after the base backup must be recovered from WAL.
 walmarker=$(openssl rand -hex 12)
 db agent-db "INSERT INTO ci_persistence VALUES ('$walmarker');"
@@ -100,7 +100,7 @@ spec:
   snapshotVolumes: false
   ttl: 1h
 EOF
-kubectl -n velero wait backup/ci-secret-backup --for=jsonpath='{.status.phase}'=Completed --timeout=600s
+kubectl -n velero wait backups.velero.io/ci-secret-backup --for=jsonpath='{.status.phase}'=Completed --timeout=600s
 kubectl create namespace agent-restore-ci
 kubectl apply -f - <<EOF
 apiVersion: velero.io/v1
@@ -114,6 +114,6 @@ spec:
     $ns: agent-restore-ci
   includedResources: [secrets]
 EOF
-kubectl -n velero wait restore/ci-secret-restore --for=jsonpath='{.status.phase}'=Completed --timeout=600s
+kubectl -n velero wait restores.velero.io/ci-secret-restore --for=jsonpath='{.status.phase}'=Completed --timeout=600s
 test "$(kubectl -n agent-restore-ci get secret ci-recovery-check -o jsonpath='{.data.marker}' | base64 -d)" = "$marker"
 printf 'Velero restored disposable Secret in separate namespace\n' >evidence/velero-restore.txt
