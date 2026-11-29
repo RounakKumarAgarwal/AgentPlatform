@@ -7,6 +7,9 @@ dist/
 !.env.example
 coverage/
 evidence/
+managed-render/
+*.oci.tar
 *.pem
 *.key
 *.p12
+*.jks

@@ -2,29 +2,31 @@
 
 A generic multi-tenant platform for configuring and running logical chat agents across messaging platforms.
 
-This repository contains the initial application boilerplate, not an implemented agent service. The [living specification](https://github.com/imxade/idea-proposals/blob/master/ideas/chatbot.md) defines the implementation scope.
+This repository contains the initial application scaffold, not an implemented agent service. The [living specification](https://github.com/imxade/idea-proposals/blob/master/ideas/chatbot.md) defines the implementation scope.
 
 ## Development
 
-Use Node.js 24.11+ (24.x) and npm. Shared toolchain versions and the dependency lock are derived from [vm_interface](https://github.com/everhush/vm_interface/tree/0f201f62f34af0bd38439a52c9b3b70258f91576), excluding VM-specific dependencies.
+Use Node.js 24.11+ (24.x) and npm. The pinned shared Vinext, React, TypeScript, Vite+, Zod, Drizzle ORM and PostgreSQL client toolchain is derived from [VM Interface](https://github.com/everhush/vm_interface/tree/0f201f62f34af0bd38439a52c9b3b70258f91576), excluding VM-specific dependencies.
 
 ```sh
 npm ci
 npm run dev
+bash scripts/device-validate.sh checks
 ```
 
-Open the URL printed by Vinext. The liveness endpoint is `/api/v1/health`; it checks only that the starter application responds, not database, authentication or agent readiness.
+The liveness endpoint is `/api/v1/health`. It checks only that the starter application responds, not database connectivity, authentication or agent readiness.
 
-```sh
-npm run check
-npm test
-npm run build
-npm run start -- --host 0.0.0.0 --port 3000
-```
+## Kubernetes-only deployment
 
-## Stack
+Deployment definitions are Kubernetes YAML under `infra/`: namespace and service account, CloudNativePG PostgreSQL cluster, and API Deployment/ClusterIP Service. Like VM Interface, the project builds an OCI image using Buildah without a Dockerfile, Docker Compose, Docker daemon or existing image store. K3s imports the image into containerd. A managed cluster uses a digest-pinned registry image and operator-specified storage class.
 
-The scaffold uses TypeScript, Vinext, React, Vite+, Zod, Drizzle ORM and PostgreSQL client dependencies. DaisyUI, Better Auth, Vercel EVE, Chat SDK adapters, application persistence and authorization remain to be implemented according to the specification. Kubernetes deployment will use K3s for local validation, CloudNativePG for PostgreSQL, Argo CD for GitOps and Traefik/Gateway API for public HTTPS.
+Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable local/CI and managed evaluation procedures. The private service is not exposed publicly. The database infrastructure is prepared for future persistence; the starter does not yet use it.
+
+DaisyUI, Better Auth, Vercel EVE, Chat SDK adapters, persistence and authorization remain to be implemented according to the specification. Argo CD and Traefik/Gateway API remain planned deployment integrations, not installed or certified by the scaffold.
+
+## Prototype submissions
+
+Use the separate `prototype-submission` branch; place independent MVP work under `MVP/[username]/`. Do not include credentials or change shared infrastructure for individual submissions.
 
 ## License
 
