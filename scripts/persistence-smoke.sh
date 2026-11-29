@@ -17,4 +17,5 @@ export DATABASE_URL="$(kubectl -n agent-platform get secret agent-db-app -o json
 export AGENT_DISPOSABLE_DATABASE=true
 mkdir -p evidence
 node scripts/persistence-integration.ts | tee evidence/persistence-repository.txt
+node scripts/auth-integration.ts | tee evidence/authentication.txt
 unset DATABASE_URL

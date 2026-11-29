@@ -8,7 +8,10 @@ import { bots } from "../../../../src/db/schema.ts";
 export const dynamic = "force-dynamic";
 
 const input = z
-  .object({ name: z.string().trim().min(1).max(200), systemPrompt: z.string().max(50000).optional() })
+  .object({
+    name: z.string().trim().min(1).max(200),
+    systemPrompt: z.string().max(50000).optional(),
+  })
   .strict();
 
 export async function GET(request: Request) {
