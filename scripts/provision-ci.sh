@@ -51,8 +51,8 @@ await_crd() {
 kubectl apply --server-side -f "$sources/cnpg.yaml"
 await_crd clusters.postgresql.cnpg.io /apis/postgresql.cnpg.io/v1
 kubectl -n cnpg-system rollout status deployment/cnpg-controller-manager --timeout=300s
-kubectl apply -f infra/namespace.yaml
-kubectl apply --dry-run=server -f infra/database.yaml
-kubectl apply -f infra/database.yaml
+kubectl apply -f infra/base/namespace.yaml
+kubectl apply --dry-run=server -f infra/base/database.yaml
+kubectl apply -f infra/base/database.yaml
 kubectl -n agent-platform wait cluster agent-db --for=condition=Ready --timeout=600s
 kubectl -n agent-platform get secret agent-db-app -o name

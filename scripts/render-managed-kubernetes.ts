@@ -50,7 +50,7 @@ if (isMain(import.meta.url)) {
     throw Error(
       "Usage: node scripts/render-managed-kubernetes.ts --image registry/repo@sha256:... --storage-class CLASS --output NEW_DIRECTORY",
     );
-  const read = (p: string) => readFileSync(new URL("../infra/" + p, import.meta.url), "utf8");
+  const read = (p: string) => readFileSync(new URL("../infra/base/" + p, import.meta.url), "utf8");
   const result = renderManaged(
     { namespace: read("namespace.yaml"), app: read("app.yaml"), database: read("database.yaml") },
     values.image,

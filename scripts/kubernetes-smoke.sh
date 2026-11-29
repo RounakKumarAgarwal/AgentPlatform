@@ -6,8 +6,8 @@ if [ "${AGENT_DISPOSABLE_DEVICE:-}" != true ]; then
   test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 fi
 mkdir -p evidence
-kubectl apply --dry-run=server -f infra/app.yaml
-kubectl apply -f infra/app.yaml
+kubectl apply --dry-run=server -f infra/base/app.yaml
+kubectl apply -f infra/base/app.yaml
 kubectl -n agent-platform rollout status deployment/agent-api --timeout=300s
 kubectl -n agent-platform get deployment agent-api -o jsonpath='{.spec.template.spec.containers[0].image}' | grep -Fx 'localhost/agent-platform:ci'
 kubectl -n agent-platform port-forward --address 127.0.0.1 service/agent-api 13000:3000 >evidence/port-forward.log 2>&1 &

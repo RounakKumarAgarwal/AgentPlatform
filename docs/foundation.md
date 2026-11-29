@@ -10,7 +10,7 @@ repository because Argo CD checks out that exact revision.
 - Argo CD v3.6.3 reconciles Git applications and Helm sources. The bootstrap
   script installs Argo CD, then reconciles CNPG, cert-manager, Gateway API,
   Barman, Traefik and Velero in dependency order.
-- Kustomize uses `infra/kustomization.yaml` as the base and
+- Kustomize uses `infra/base/kustomization.yaml` as the base and
   `infra/overlays/ci` as the disposable backup-enabled overlay.
 - Traefik Helm chart 43.0.0 uses Gateway API v1.7.0 with a private ClusterIP.
   The CI check reaches the API via an HTTPRoute, not direct Pod access.
