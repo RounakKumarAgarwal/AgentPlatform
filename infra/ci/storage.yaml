@@ -13,24 +13,41 @@ spec:
       labels:
         app: backup-s3
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
       containers:
-        - name: minio
-          image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
-          args: ["server", "/data"]
+        - name: rustfs
+          image: rustfs/rustfs:1.0.4
           envFrom:
             - secretRef:
-                name: minio-root
+                name: rustfs-credentials
+          env:
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ADDRESS
+              value: 0.0.0.0:9000
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+            - name: RUSTFS_UNSAFE_BYPASS_DISK_CHECK
+              value: "true"
           ports:
             - containerPort: 9000
           readinessProbe:
             httpGet:
-              path: /minio/health/ready
+              path: /health
               port: 9000
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: logs
+              mountPath: /logs
       volumes:
         - name: data
+          emptyDir: {}
+        - name: logs
           emptyDir: {}
 ---
 apiVersion: v1
@@ -44,25 +61,3 @@ spec:
   ports:
     - port: 9000
       targetPort: 9000
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: create-backup-buckets
-  namespace: agent-backup-ci
-spec:
-  backoffLimit: 4
-  template:
-    spec:
-      restartPolicy: Never
-      containers:
-        - name: mc
-          image: quay.io/minio/mc:RELEASE.2025-04-16T18-13-26Z
-          envFrom:
-            - secretRef:
-                name: minio-root
-          command: ["/bin/sh", "-ec"]
-          args:
-            - |
-              mc alias set local http://backup-s3:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
-              mc mb --ignore-existing local/agent-postgres local/agent-kubernetes

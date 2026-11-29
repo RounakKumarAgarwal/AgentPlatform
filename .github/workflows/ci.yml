@@ -65,6 +65,9 @@ jobs:
         run: |
           kubectl -n agent-platform get deployments,pods,services,pvc || true
           kubectl -n agent-platform get cluster agent-db || true
+          kubectl get pods -A -o wide || true
+          kubectl get applications.argoproj.io -A || true
+          kubectl -n agent-backup-ci get events --sort-by=.lastTimestamp || true
       - name: Retain Kubernetes evidence
         if: always()
         uses: actions/upload-artifact@v4

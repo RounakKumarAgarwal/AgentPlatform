@@ -31,7 +31,7 @@ It runs static checks, provisions the cluster, builds the OCI image, reconciles
 the foundation and checks PostgreSQL readiness, persistence after Pod replacement,
 recovery of base backup plus subsequent archived WAL, and restoration of a
 synthetic Kubernetes Secret into another namespace. CI stores non-secret
-evidence under `evidence/`. The in-cluster MinIO instance is only a disposable
+evidence under `evidence/`. The in-cluster RustFS instance is only a disposable
 test destination; losing that cluster loses its test backups. This is not a
 machine-loss or production disaster-recovery certification.
 

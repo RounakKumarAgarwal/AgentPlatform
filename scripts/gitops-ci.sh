@@ -20,7 +20,7 @@ kubectl create namespace velero
 kubectl create namespace traefik
 user=ci-backup
 password=$(openssl rand -hex 24)
-kubectl -n agent-backup-ci create secret generic minio-root --from-literal=MINIO_ROOT_USER="$user" --from-literal=MINIO_ROOT_PASSWORD="$password"
+kubectl -n agent-backup-ci create secret generic rustfs-credentials --from-literal=RUSTFS_ACCESS_KEY="$user" --from-literal=RUSTFS_SECRET_KEY="$password"
 kubectl -n agent-platform create secret generic barman-storage --from-literal=access-key="$user" --from-literal=secret-key="$password"
 kubectl -n agent-platform label secret barman-storage velero.io/exclude-from-backup=true
 credential=$(mktemp)
@@ -29,10 +29,29 @@ trap 'rm -f "$credential"' EXIT
 printf '[default]\naws_access_key_id=%s\naws_secret_access_key=%s\n' "$user" "$password" >"$credential"
 kubectl -n velero create secret generic velero-storage --from-file=cloud="$credential"
 rm -f "$credential"
-unset password
 kubectl apply -f infra/ci/storage.yaml
-kubectl -n agent-backup-ci rollout status deploy/backup-s3 --timeout=300s
-kubectl -n agent-backup-ci wait job/create-backup-buckets --for=condition=Complete --timeout=300s
+if ! kubectl -n agent-backup-ci rollout status deploy/backup-s3 --timeout=300s; then
+  kubectl -n agent-backup-ci get pods -o wide
+  kubectl -n agent-backup-ci get events --sort-by=.lastTimestamp
+  kubectl -n agent-backup-ci logs deploy/backup-s3 --tail=100 || true
+  exit 1
+fi
+# Use the hosted runner's AWS CLI against the local S3 service, never AWS.
+command -v aws >/dev/null
+kubectl -n agent-backup-ci port-forward --address 127.0.0.1 svc/backup-s3 19000:9000 >/tmp/agent-s3-forward.log 2>&1 &
+s3pid=$!
+trap 'kill "$s3pid" 2>/dev/null || true; rm -f "$credential"' EXIT
+for attempt in $(seq 1 30); do
+  if curl --fail --silent --max-time 2 http://127.0.0.1:19000/health >/dev/null; then break; fi
+  sleep 1
+done
+for bucket in agent-postgres agent-kubernetes; do
+  AWS_ACCESS_KEY_ID="$user" AWS_SECRET_ACCESS_KEY="$password" AWS_DEFAULT_REGION=us-east-1 AWS_EC2_METADATA_DISABLED=true aws --endpoint-url http://127.0.0.1:19000 s3api create-bucket --bucket "$bucket"
+done
+kill "$s3pid"
+wait "$s3pid" 2>/dev/null || true
+unset password
+trap 'rm -f "$credential"' EXIT
 sync_wait() {
   local name="$1"
   for attempt in $(seq 1 180); do
