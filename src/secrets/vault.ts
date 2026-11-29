@@ -7,7 +7,7 @@ import { vaultCipher } from "./crypto.ts";
 const nameSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/);
 const valueSchema = z.string().min(1).max(65536);
 const scopeSchema = z.object({ tenantId: z.uuid(), botId: z.uuid() }).strict();
-const accessSchema = z.discriminatedUnion("kind", [
+export const accessSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("all") }).strict(),
   z
     .object({ kind: z.literal("provider"), destinations: z.array(z.uuid()).min(1).max(100) })
@@ -39,7 +39,7 @@ export function parseAssignments(input: string) {
 // Internal server-side repository. Callers must authenticate management operations
 // and derive execution scope from verified routing, never from agent input.
 // No HTTP, tool or client entry point may return resolved plaintext.
-export function botVault(db: Database, requestedScope: BotScope, encodedKey: string) {
+export function botVault(db: Pick<Database, "execute" | "transaction">, requestedScope: BotScope, encodedKey: string) {
   const { tenantId, botId } = scopeSchema.parse(requestedScope);
   const cipher = vaultCipher(encodedKey);
   const binding = (name: string) => [tenantId, botId, name];

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Database } from "../db/client.ts";
+import { manageVault } from "./vault.ts";
 import { authorization, AuthorizationError, type Principal } from "../auth/authorization.ts";
 
 export const botSettings = z
@@ -63,6 +64,7 @@ export function managementRepository(db: Database, principal: Principal) {
 
   return {
     ...access,
+    vault: manageVault(db, principal, process.env.AGENT_VAULT_KEY),
     async listBots(requestedTenant: string) {
       const tenantId = await access.requireTenant(requestedTenant);
       return db.execute<Bot>(sql`

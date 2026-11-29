@@ -47,6 +47,8 @@ spec:
           valueFrom: {secretKeyRef: {name: agent-auth-credentials, key: google-client-id, optional: true}}
         - name: GOOGLE_CLIENT_SECRET
           valueFrom: {secretKeyRef: {name: agent-auth-credentials, key: google-client-secret, optional: true}}
+        - name: AGENT_VAULT_KEY
+          valueFrom: {secretKeyRef: {name: agent-vault-key, key: key, optional: true}}
         readinessProbe:
           httpGet: {path: /api/v1/ready, port: http}
           initialDelaySeconds: 5

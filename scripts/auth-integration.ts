@@ -174,6 +174,41 @@ try {
     }),
   });
   assert.equal(actualCreate.status, 200);
+  const vaultScope = { tenantId, botId };
+  const vaultPath = config.baseURL + "/api/v1/bot-secrets";
+  const vaultQuery = "?" + new URLSearchParams(vaultScope).toString();
+  const secretValue = randomUUID();
+  const vaultWrite = (headers: Headers, method: string, body: unknown) =>
+    fetch(vaultPath, {
+      method,
+      headers: new Headers([...headers, ["origin", config.baseURL], ["content-type", "application/json"]]),
+      body: JSON.stringify(body),
+    });
+  const data = {
+    scope: vaultScope,
+    assignments: "FIRST=" + secretValue + "\nSECOND=second-ci-secret",
+    origin: "https://service.example.invalid",
+    access: { kind: "all" },
+  };
+  assert.equal((await vaultWrite(bLogin.headers, "POST", data)).status, 403);
+  const save = await vaultWrite(aLogin.headers, "POST", data);
+  assert.equal(save.status, 200);
+  assert.deepEqual(await save.json(), { saved: 2 });
+  const list = await fetch(vaultPath + vaultQuery, { headers: aLogin.headers });
+  assert.equal(list.status, 200);
+  const listing = await list.text();
+  assert(!listing.includes(secretValue));
+  assert(!listing.includes("second-ci-secret"));
+  assert(!listing.includes("ciphertext"));
+  assert.equal((JSON.parse(listing) as { entries: unknown[] }).entries.length, 2);
+  assert.equal((await fetch(vaultPath + vaultQuery, { headers: bLogin.headers })).status, 403);
+  const invalid = await vaultWrite(aLogin.headers, "POST", { ...data, assignments: "FIRST=bad\nFIRST=duplicate" });
+  assert.equal(invalid.status, 400);
+  const remove = await vaultWrite(aLogin.headers, "DELETE", { scope: vaultScope, name: "FIRST" });
+  assert.equal(remove.status, 200);
+  const remaining = await fetch(vaultPath + vaultQuery, { headers: aLogin.headers });
+  assert.equal((await remaining.json() as { entries: unknown[] }).entries.length, 1);
+  console.log("Authenticated vault bulk save, metadata masking and tenant isolation passed");
   const page = await fetch(config.baseURL);
   assert.equal(page.status, 200);
   assert((await page.text()).includes("Agent Platform"));
