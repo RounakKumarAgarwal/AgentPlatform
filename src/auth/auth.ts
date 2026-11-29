@@ -47,8 +47,13 @@ let instance: ReturnType<typeof createAuth> | undefined;
 
 export function configuredAuth() {
   if (instance) return instance;
-  const { DATABASE_URL, BETTER_AUTH_URL, BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } =
-    process.env;
+  const {
+    DATABASE_URL,
+    BETTER_AUTH_URL,
+    BETTER_AUTH_SECRET,
+    GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET,
+  } = process.env;
   if (
     !DATABASE_URL ||
     !BETTER_AUTH_URL ||

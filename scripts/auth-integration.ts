@@ -69,7 +69,9 @@ try {
   await assert.rejects(bAccess.requirePlatformAdmin());
   await db.execute(sql`DELETE FROM ap_auth_session WHERE user_id = ${a.id}`);
   await assert.rejects(requirePrincipal(auth, aLogin.headers));
-  console.log("Better Auth real PostgreSQL sessions, tenant registration and role isolation passed");
+  console.log(
+    "Better Auth real PostgreSQL sessions, tenant registration and role isolation passed",
+  );
 } finally {
   await connection.close();
 }
