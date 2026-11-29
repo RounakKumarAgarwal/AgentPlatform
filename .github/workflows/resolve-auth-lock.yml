@@ -1,0 +1,28 @@
+name: Resolve pinned authentication dependencies
+on:
+  push:
+    branches: [ci/auth-lock]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Resolve and verify exact npm dependency lock
+        run: |
+          cp package-lock.json /tmp/agent-original-lock.json
+          npm install --package-lock-only --ignore-scripts --save-exact better-auth@1.7.29 @better-auth/drizzle-adapter@1.7.29 drizzle-orm@0.45.2
+          npm ci --no-audit --no-fund
+          node scripts/print-lock-delta.ts /tmp/agent-original-lock.json package-lock.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-auth-lock
+          path: |
+            package.json
+            package-lock.json
