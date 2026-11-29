@@ -97,8 +97,13 @@ export function platformStore(db: Database) {
     async registerTenant(principal: VerifiedPrincipal, tenantName: string) {
       const actor = principalId.parse(principal.id);
       return db.transaction(async (tx) => {
-        const [tenant] = await tx.insert(tenants).values({ name: name.parse(tenantName) }).returning();
-        await tx.insert(memberships).values({ tenantId: tenant.id, principalId: actor, role: "owner" });
+        const [tenant] = await tx
+          .insert(tenants)
+          .values({ name: name.parse(tenantName) })
+          .returning();
+        await tx
+          .insert(memberships)
+          .values({ tenantId: tenant.id, principalId: actor, role: "owner" });
         return tenant;
       });
     },

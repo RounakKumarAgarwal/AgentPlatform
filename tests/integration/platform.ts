@@ -25,7 +25,9 @@ try {
   const tenantA = await store.registerTenant(a, "CI tenant A");
   const tenantB = await store.registerTenant(b, "CI tenant B");
   const bot = await store.createBot(a, tenantA.id, { name: "CI bot" });
-  await db.insert(memberships).values({ tenantId: tenantA.id, principalId: member.id, role: "member" });
+  await db
+    .insert(memberships)
+    .values({ tenantId: tenantA.id, principalId: member.id, role: "member" });
   assert.equal(bot.requireGroupMention, true);
   assert.equal(bot.attachmentsEnabled, false);
   assert.equal(bot.voiceEnabled, false);

@@ -53,10 +53,13 @@ export async function migrate(db: Database) {
       sql`SELECT version, checksum FROM platform_schema_migrations ORDER BY version`,
     );
     for (const [index, row] of applied.entries()) {
-      if (row.version !== migrations[index]?.version) throw new Error("Unsupported migration history");
+      if (row.version !== migrations[index]?.version)
+        throw new Error("Unsupported migration history");
     }
     for (const migration of migrations) {
-      const checksum = createHash("sha256").update(JSON.stringify(migration.statements)).digest("hex");
+      const checksum = createHash("sha256")
+        .update(JSON.stringify(migration.statements))
+        .digest("hex");
       const previous = applied.find((row) => row.version === migration.version);
       if (previous) {
         if (previous.checksum !== checksum) throw new Error("Applied migration checksum mismatch");
