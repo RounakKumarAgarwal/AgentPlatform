@@ -13,23 +13,25 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.29",
+    "better-auth": "1.7.29",
     "daisyui": "5.8.3",
-    "vinext": "^1.0.0",
+    "drizzle-orm": "0.45.2",
+    "postgres": "^3.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-server-dom-webpack": "^19.2.0",
-    "zod": "^4.1.0",
-    "drizzle-orm": "^0.44.0",
-    "postgres": "^3.4.7"
+    "vinext": "^1.0.0",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "@vitejs/plugin-react": "^6.0.0",
-    "@vitejs/plugin-rsc": "latest",
-    "typescript": "^5.9.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "@vitejs/plugin-rsc": "latest",
+    "typescript": "^5.9.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "1.8.0"
   },
   "overrides": {

@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { pathToFileURL } from "node:url";
 import { openDatabase, type Database } from "./client.ts";
+import { authMigration } from "../auth/migration.ts";
 
 const migration = `
 CREATE TABLE ap_tenants (
@@ -65,17 +66,21 @@ export async function migrate(db: Database) {
     const versions = await tx.execute<{ version: number }>(
       sql`SELECT version FROM ap_schema_migrations ORDER BY version`,
     );
-    if (versions.some((row) => row.version !== 1)) {
+    const migrations = [migration, authMigration];
+    if (
+      versions.length > migrations.length ||
+      versions.some((row, index) => row.version !== index + 1)
+    ) {
       throw new Error("Unsupported application database migration version");
     }
-    if (versions.length === 0) {
-      for (const statement of migration
+    for (let index = versions.length; index < migrations.length; index++) {
+      for (const statement of migrations[index]
         .split(";")
         .map((part) => part.trim())
         .filter(Boolean)) {
         await tx.execute(sql.raw(statement));
       }
-      await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (1)`);
+      await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (${index + 1})`);
     }
   });
 }
