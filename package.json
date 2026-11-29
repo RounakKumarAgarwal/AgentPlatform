@@ -13,15 +13,24 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@ai-sdk/openai": "4.0.117",
+    "@chat-adapter/discord": "4.45.0",
+    "@chat-adapter/state-pg": "4.45.0",
+    "@chat-adapter/web": "4.45.0",
+    "@chat-adapter/whatsapp": "4.45.0",
+    "@workflow/world-postgres": "5.5.0",
+    "ai": "7.0.172",
+    "better-auth": "1.7.29",
+    "chat": "4.45.0",
     "daisyui": "5.8.3",
-    "vinext": "^1.0.0",
+    "drizzle-orm": "0.45.2",
+    "eve": "1.6.0",
+    "postgres": "^3.4.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-server-dom-webpack": "^19.2.0",
-    "zod": "^4.1.0",
-    "drizzle-orm": "0.45.2",
-    "better-auth": "1.7.29",
-    "postgres": "^3.4.7"
+    "vinext": "^1.0.0",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",

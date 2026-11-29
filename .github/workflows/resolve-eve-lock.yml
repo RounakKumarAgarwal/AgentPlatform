@@ -1,0 +1,20 @@
+name: Resolve EVE dependency lock
+on:
+  push:
+    branches: [ci/eve-lock]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: cp package-lock.json /tmp/original-agent-lock.json
+      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - run: node scripts/report-lock-delta.ts /tmp/original-agent-lock.json package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm exec eve -- --version
