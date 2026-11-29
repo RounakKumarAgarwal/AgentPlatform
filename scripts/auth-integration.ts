@@ -141,10 +141,15 @@ try {
   assert.equal(actualSession.status, 200);
   const actualSessionData = (await actualSession.json()) as { user: { id: string } };
   assert.equal(actualSessionData.user.id, a.id);
-  const actualTenants = await fetch(config.baseURL + "/api/v1/tenants", { headers: aLogin.headers });
+  const actualTenants = await fetch(config.baseURL + "/api/v1/tenants", {
+    headers: aLogin.headers,
+  });
   assert.equal(actualTenants.status, 200);
   const actualRows = (await actualTenants.json()) as { id: string }[];
-  assert.deepEqual(actualRows.map((row) => row.id), [tenantId]);
+  assert.deepEqual(
+    actualRows.map((row) => row.id),
+    [tenantId],
+  );
   const actualForbidden = await fetch(config.baseURL + "/api/v1/admin/users", {
     headers: aLogin.headers,
   });
