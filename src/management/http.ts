@@ -73,10 +73,11 @@ export function managementHandler(request: Request, operation: Operation) {
   try {
     const baseURL = process.env.BETTER_AUTH_URL;
     if (!baseURL) throw new Error("Authentication is not configured");
-    return createManagementHandler(configuredAuth(), configuredDatabase(), baseURL)(
-      request,
-      operation,
-    );
+    return createManagementHandler(
+      configuredAuth(),
+      configuredDatabase(),
+      baseURL,
+    )(request, operation);
   } catch {
     return Response.json({ error: "Management unavailable" }, { status: 503 });
   }

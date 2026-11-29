@@ -9,7 +9,10 @@ export function GET(request: Request) {
 
 export function POST(request: Request) {
   return managementHandler(request, async (repository) => {
-    const input = z.object({ name: z.string() }).strict().parse(await readJson(request));
+    const input = z
+      .object({ name: z.string() })
+      .strict()
+      .parse(await readJson(request));
     return { tenantId: await repository.registerTenant(input.name) };
   });
 }
