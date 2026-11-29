@@ -11,6 +11,10 @@ Normative contract: [ideas/chatbot.md](../ideas/chatbot.md), copied verbatim fro
 - Implement and test tenant authorization, persistence, secret handling, canonical conversations, durable work, and the required EVE Chat SDK integration against the contract.
 - Track incomplete acceptance checks and real external integration/video demonstrations as issues. No live provider credentials are supplied by the repository.
 
-## Current known failure
+## Qualified foundation
 
-The earlier foundation workflow (run 46252455800) passed static checks, OCI build, K3s/CloudNativePG and HTTP liveness, then timed out starting the disposable S3 deployment. The replacement CI-only S3 service and diagnostics in this increment require a new successful Actions run.
+Commit `d7c4570701796273dba3ea42ad8c335c98c5096e` passed both CI jobs in [run 46263010078](https://github.com/everhush/AgentPlatform/actions/runs/46263010078), including database and Secret restoration.
+
+## Current increment
+
+Core Drizzle schema, transactional versioned migration, and internal scoped conversation repository are added. CI must validate real PostgreSQL migration concurrency, tenant and bot isolation, message deduplication, history search and provider-only shared knowledge. No public management or chat endpoints are enabled before verified authentication and adapter integration.

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
   checks)
-    node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if(major!==24||minor<11)throw new Error("Node 24.11+ required")'
+    node scripts/check-node.ts
     npm ci --no-audit --no-fund
     npm run check
     if [ -n "${AGENT_STATIC_TEST_REPORT:-}" ]; then
@@ -33,6 +33,7 @@ case "${1:-}" in
     bash scripts/provision-ci.sh
     bash scripts/build-oci.sh k3s
     bash scripts/kubernetes-smoke.sh
+    bash scripts/persistence-smoke.sh
     bash scripts/gitops-ci.sh
     bash scripts/backup-smoke.sh
     ;;
