@@ -27,8 +27,8 @@ export function renderManaged(
     !storageClass.split(".").every((label) => storageLabel.test(label))
   )
     throw Error("Valid storage class required");
-  let app = replaceCount(base.app, "image: localhost/agent-platform:ci", "image: " + image, 1);
-  app = replaceCount(app, "imagePullPolicy: Never", "imagePullPolicy: IfNotPresent", 1);
+  let app = replaceCount(base.app, "image: localhost/agent-platform:ci", "image: " + image, 2);
+  app = replaceCount(app, "imagePullPolicy: Never", "imagePullPolicy: IfNotPresent", 2);
   const database = replaceCount(
     base.database,
     "storage:\n    size: 2Gi",
