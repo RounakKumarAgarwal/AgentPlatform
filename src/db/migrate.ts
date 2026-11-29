@@ -93,7 +93,50 @@ CREATE INDEX ap_task_due ON ap_tasks (tenant_id, bot_id, available_at, id)
   WHERE status IN ('queued', 'retrying');
 `;
 
-const migrations = [migration, vaultMigration, tasksMigration];
+const authMigration = `
+CREATE TABLE ap_auth_user (
+  id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE,
+  email_verified boolean NOT NULL DEFAULT false, image text,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE ap_auth_session (
+  id text PRIMARY KEY, expires_at timestamptz NOT NULL, token text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  ip_address text, user_agent text, user_id text NOT NULL REFERENCES ap_auth_user ON DELETE CASCADE
+);
+CREATE INDEX ap_auth_session_user ON ap_auth_session (user_id);
+CREATE TABLE ap_auth_account (
+  id text PRIMARY KEY, account_id text NOT NULL, provider_id text NOT NULL,
+  user_id text NOT NULL REFERENCES ap_auth_user ON DELETE CASCADE,
+  access_token text, refresh_token text, id_token text, access_token_expires_at timestamptz,
+  refresh_token_expires_at timestamptz, scope text, password text,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider_id, account_id)
+);
+CREATE INDEX ap_auth_account_user ON ap_auth_account (user_id);
+CREATE TABLE ap_auth_verification (
+  id text PRIMARY KEY, identifier text NOT NULL, value text NOT NULL, expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ap_auth_verification_identifier ON ap_auth_verification (identifier);
+CREATE TABLE ap_tenant_members (
+  tenant_id uuid NOT NULL REFERENCES ap_tenants, user_id text NOT NULL REFERENCES ap_auth_user,
+  role text NOT NULL CHECK (role IN ('owner', 'admin')), PRIMARY KEY (tenant_id, user_id)
+);
+CREATE TABLE ap_tenant_registrations (
+  user_id text PRIMARY KEY REFERENCES ap_auth_user, tenant_id uuid NOT NULL UNIQUE REFERENCES ap_tenants
+);
+CREATE TABLE ap_platform_admins (
+  user_id text PRIMARY KEY REFERENCES ap_auth_user
+);
+CREATE TABLE ap_tenant_grants (
+  tenant_id uuid PRIMARY KEY REFERENCES ap_tenants,
+  schedule_override boolean NOT NULL DEFAULT false, attachments boolean NOT NULL DEFAULT false,
+  voice_input boolean NOT NULL DEFAULT false, internet boolean NOT NULL DEFAULT false
+);
+`;
+
+const migrations = [migration, vaultMigration, tasksMigration, authMigration];
 
 export async function migrate(db: Database) {
   await db.transaction(async (tx) => {
