@@ -33,6 +33,8 @@ case "${1:-}" in
     bash scripts/provision-ci.sh
     bash scripts/build-oci.sh k3s
     bash scripts/kubernetes-smoke.sh
+    bash scripts/gitops-ci.sh
+    bash scripts/backup-smoke.sh
     ;;
   *) echo 'Usage: bash scripts/device-validate.sh checks | kubernetes --confirm-disposable' >&2; exit 2 ;;
 esac

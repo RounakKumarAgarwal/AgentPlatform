@@ -42,7 +42,7 @@ jobs:
     if: github.repository == 'everhush/AgentPlatform' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/prototype-submission')
     needs: checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,6 +56,10 @@ jobs:
         run: bash scripts/build-oci.sh k3s
       - name: Deploy Kubernetes manifests and verify actual API liveness
         run: bash scripts/kubernetes-smoke.sh
+      - name: Reconcile foundation with Argo CD and Gateway API
+        run: bash scripts/gitops-ci.sh
+      - name: Verify PostgreSQL persistence and real backup restores
+        run: bash scripts/backup-smoke.sh
       - name: Diagnostics
         if: always()
         run: |

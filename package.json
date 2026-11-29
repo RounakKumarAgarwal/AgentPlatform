@@ -13,6 +13,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "daisyui": "5.8.3",
     "vinext": "^1.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

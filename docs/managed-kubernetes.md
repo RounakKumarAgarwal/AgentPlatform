@@ -12,7 +12,7 @@ bash scripts/device-validate.sh kubernetes --confirm-disposable
 
 The script runs static checks, installs Buildah, provisions K3s and CloudNativePG, waits for the database cluster, builds and imports the application image directly into containerd, applies the Kubernetes application manifests and verifies the actual service response through a loopback port-forward. Evidence is written under `evidence/`. The operator owns disposal of the dedicated cluster. Hosted CI runs the same components for both maintained branches; pull requests run only unprivileged static checks.
 
-The app runs as UID/GID 1000 with no service account token, dropped capabilities and no privilege escalation. The ClusterIP Service is private. CloudNativePG generates the database credentials in its app secret; the application receives the URI by reference, not from tracked credentials. The current health route proves only HTTP liveness; there is no database-query, tenant, bot or provider readiness implementation.
+The app runs as UID/GID 1000 with no service account token, dropped capabilities and no privilege escalation. The ClusterIP Service is private. CloudNativePG generates the database credentials in its app secret; the application receives the URI by reference, not from tracked credentials. The health route proves HTTP liveness; readiness checks a real PostgreSQL query. Tenant, bot and provider readiness remain implementation work.
 
 ## Managed Kubernetes
 
@@ -55,4 +55,4 @@ kubectl --context "$CONTEXT" -n agent-platform rollout status deployment/agent-a
 kubectl --context "$CONTEXT" -n agent-platform port-forward --address 127.0.0.1 service/agent-api 3000:3000
 ```
 
-Use private operator-authorized access. Managed runtime, production security, network policy, backups, persistence behavior, GitOps and external HTTPS require separate validation. No public ingress is configured.
+Use private operator-authorized access. This manual procedure is only a basic managed-cluster smoke test. For the GitOps, Gateway API and backup-enabled foundation see [foundation configuration](foundation.md). Managed runtime, production security, network policy, provider-specific storage and external HTTPS require separate validation. No public ingress is configured by the manual procedure.

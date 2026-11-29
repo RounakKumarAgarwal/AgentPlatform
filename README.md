@@ -14,15 +14,15 @@ npm run dev
 bash scripts/device-validate.sh checks
 ```
 
-The liveness endpoint is `/api/v1/health`. It checks only that the starter application responds, not database connectivity, authentication or agent readiness.
+The liveness endpoint is `/api/v1/health`. It checks only HTTP liveness. The separate `/api/v1/ready` endpoint queries PostgreSQL via Drizzle and fails closed when it is unavailable.
 
 ## Kubernetes-only deployment
 
 Deployment definitions are Kubernetes YAML under `infra/`: namespace and service account, CloudNativePG PostgreSQL cluster, and API Deployment/ClusterIP Service. Like VM Interface, the project builds an OCI image using Buildah without a Dockerfile, Docker Compose, Docker daemon or existing image store. K3s imports the image into containerd. A managed cluster uses a digest-pinned registry image and operator-specified storage class.
 
-Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable local/CI and managed evaluation procedures. The private service is not exposed publicly. The database infrastructure is prepared for future persistence; the starter does not yet use it.
+Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable local/CI and managed evaluation procedures. The private service is not exposed publicly. The starter validates real database connectivity but does not define application tables yet.
 
-DaisyUI, Better Auth, Vercel EVE, Chat SDK adapters, persistence and authorization remain to be implemented according to the specification. Argo CD and Traefik/Gateway API remain planned deployment integrations, not installed or certified by the scaffold.
+The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomize configuration, Traefik Gateway API, CloudNativePG Barman backups and Velero. The disposable Kubernetes workflow exercises reconciliation, database persistence and restoration of PostgreSQL and a Kubernetes Secret. See [foundation configuration](docs/foundation.md). Better Auth, Vercel EVE, Chat SDK adapters, application persistence and authorization remain implementation work.
 
 ## Prototype submissions
 
