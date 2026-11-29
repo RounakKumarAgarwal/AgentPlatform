@@ -15,10 +15,28 @@ const { bot, channel, send } = chatSdkChannel({
     }),
   },
   state: createPostgresState({ url, keyPrefix: "ci-eve-runtime" }),
+  // Web postMessage requires the original request context. Durable workflow
+  // callbacks cannot write to its SSE response. For this text-only probe,
+  // consume the settled delivery in the Chat SDK handler instead.
   streaming: false,
+  events: {
+    "content.completed"() {},
+    "turn.settled"() {},
+    "session.ended"() {},
+    "interaction.opened"() {},
+    "interaction.settled"() {},
+    committed() {},
+  },
   turnPolicy: "queue",
 });
 bot.onDirectMessage(async (thread, message) => {
-  await send(message.text, { thread, idempotencyKey: message.id, auth: null });
+  const delivery = await send(message.text, { thread, idempotencyKey: message.id, auth: null });
+  console.log("CI EVE delivery accepted", delivery.sessionId, delivery.deliveryId);
+  const result = await delivery.result({ signal: AbortSignal.timeout(90000) });
+  console.log("CI EVE delivery settled", result.status, result.outcome);
+  if (result.status === "failed" || !result.reply) {
+    throw new Error("EVE delivery did not produce a text reply");
+  }
+  await thread.post(result.reply);
 });
 export default channel;
