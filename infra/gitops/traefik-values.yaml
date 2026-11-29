@@ -13,4 +13,5 @@ gatewayClass:
 api:
   dashboard: false
 service:
-  type: ClusterIP
+  spec:
+    type: ClusterIP
