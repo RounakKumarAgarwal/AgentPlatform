@@ -5,6 +5,8 @@ if [ "${AGENT_DISPOSABLE_DEVICE:-}" != true ]; then
   test "${GITHUB_REPOSITORY:-}" = everhush/AgentPlatform
   test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 fi
+kubectl kustomize infra/overlays/ci >/dev/null
+kubectl kustomize infra/overlays/managed >/dev/null
 revision=$(git rev-parse HEAD)
 repo=https://github.com/everhush/AgentPlatform.git
 # Only a published commit can be reconciled by Argo CD's repository server.
@@ -58,6 +60,11 @@ sync_wait() {
     status=$(kubectl -n argocd get application "$name" -o jsonpath='{.status.sync.status}' 2>/dev/null || true)
     health=$(kubectl -n argocd get application "$name" -o jsonpath='{.status.health.status}' 2>/dev/null || true)
     if [ "$status" = Synced ] && [ "$health" = Healthy ]; then return 0; fi
+    conditions=$(kubectl -n argocd get application "$name" -o jsonpath='{.status.conditions}' 2>/dev/null || true)
+    if [[ "$conditions" == *"ComparisonError"* ]] && [[ "$conditions" == *"values don't meet"* || "$conditions" == *"cycle detected"* ]]; then
+      printf '%s\n' "$conditions" >&2
+      return 1
+    fi
     sleep 3
   done
   kubectl -n argocd get application "$name" -o jsonpath='{.status.conditions}' >&2

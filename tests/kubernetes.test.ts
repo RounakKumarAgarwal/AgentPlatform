@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { load } from "../scripts/provision_sources.ts";
 import { renderManaged } from "../scripts/render-managed-kubernetes.ts";
 
-const read = (name: string) => readFileSync(new URL("../infra/base/" + name, import.meta.url), "utf8");
+const read = (name: string) =>
+  readFileSync(new URL("../infra/base/" + name, import.meta.url), "utf8");
 const base = {
   namespace: read("namespace.yaml"),
   app: read("app.yaml"),

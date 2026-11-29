@@ -149,7 +149,10 @@ export function platformStore(db: Database) {
       return db.transaction(async (tx) => {
         const tenant = await requireTenantAdmin(tx, principal, tenantId);
         checkCapabilities(tenant, values);
-        const [bot] = await tx.insert(bots).values({ ...values, tenantId }).returning();
+        const [bot] = await tx
+          .insert(bots)
+          .values({ ...values, tenantId })
+          .returning();
         return bot;
       });
     },
