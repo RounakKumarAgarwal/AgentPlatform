@@ -7,6 +7,8 @@ import { openDatabase } from "../src/db/client.ts";
 import { migrate } from "../src/db/migrate.ts";
 import { authOptions, createAuth } from "../src/auth/auth.ts";
 import { authorization, requirePrincipal } from "../src/auth/authorization.ts";
+import { managementRepository } from "../src/management/repository.ts";
+import { createManagementHandler, readJson } from "../src/management/http.ts";
 
 const url = process.env.DATABASE_URL;
 assert(url);
@@ -65,6 +67,72 @@ try {
   await db.execute(sql`INSERT INTO ap_platform_admins (user_id) VALUES (${b.id})`);
   await bAccess.requirePlatformAdmin();
   await assert.rejects(bAccess.requireBot({ tenantId, botId }));
+  const aManagement = managementRepository(db, aPrincipal);
+  const bManagement = managementRepository(db, bPrincipal);
+  const settings = {
+    name: "CI configured bot",
+    systemPrompt: null,
+    requireMention: true,
+    attachments: true,
+    voiceInput: false,
+    internet: false,
+  };
+  const grants = {
+    scheduleOverride: false,
+    attachments: true,
+    voiceInput: false,
+    internet: false,
+  };
+  await assert.rejects(aManagement.saveBot(tenantId, null, settings));
+  await assert.rejects(aManagement.setGrants(tenantId, grants));
+  await bManagement.setGrants(tenantId, grants);
+  const configured = await aManagement.saveBot(tenantId, null, settings);
+  assert.equal(configured.effective_attachments, true);
+  await assert.rejects(bManagement.saveBot(tenantId, configured.id, settings));
+  await bManagement.setGrants(tenantId, { ...grants, attachments: false });
+  const retained = (await aManagement.listBots(tenantId)).find((bot) => bot.id === configured.id);
+  assert(retained);
+  assert.equal(retained.attachments, true);
+  assert.equal(retained.effective_attachments, false);
+  await assert.rejects(aManagement.directory({ search: "", page: 1, pageSize: 1 }));
+  const directory = await bManagement.directory({ search: a.email, page: 1, pageSize: 1 });
+  assert.deepEqual(directory.visibleEmails, [a.email]);
+  assert.equal(directory.total, 1);
+  const handler = createManagementHandler(auth, db, config.baseURL);
+  const unauthenticated = await handler(
+    new Request(config.baseURL + "/api/v1/tenants"),
+    (repository) => repository.listTenants(),
+  );
+  assert.equal(unauthenticated.status, 401);
+  const crossOrigin = await handler(
+    new Request(config.baseURL + "/api/v1/tenants", {
+      method: "POST",
+      headers: new Headers([...aLogin.headers, ["origin", "https://other.example.invalid"]]),
+    }),
+    (repository) => repository.listTenants(),
+  );
+  assert.equal(crossOrigin.status, 403);
+  const request = new Request(config.baseURL + "/api/v1/tenants", {
+    method: "POST",
+    headers: new Headers([
+      ...aLogin.headers,
+      ["origin", config.baseURL],
+      ["content-type", "application/json"],
+    ]),
+    body: JSON.stringify({ name: "CI owner" }),
+  });
+  const response = await handler(request, async (repository) => {
+    const data = await readJson(request);
+    assert.deepEqual(data, { name: "CI owner" });
+    return repository.listTenants();
+  });
+  assert.equal(response.status, 200);
+  const denied = await handler(
+    new Request(config.baseURL + "/api/v1/admin/users", { headers: aLogin.headers }),
+    (repository) => repository.directory({ search: "", page: 1, pageSize: 1 }),
+  );
+  assert.equal(denied.status, 403);
+  console.log("Authenticated management, capability revocation and directory checks passed");
   await db.execute(sql`DELETE FROM ap_platform_admins WHERE user_id = ${b.id}`);
   await assert.rejects(bAccess.requirePlatformAdmin());
   await db.execute(sql`DELETE FROM ap_auth_session WHERE user_id = ${a.id}`);

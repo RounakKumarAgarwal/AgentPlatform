@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { z } from "zod";
-import { openDatabase, type Database } from "../db/client.ts";
+import { configuredDatabase, type Database } from "../db/client.ts";
 import * as schema from "./schema.ts";
 
 const configuration = z
@@ -69,12 +69,6 @@ export function configuredAuth() {
     googleClientId: GOOGLE_CLIENT_ID,
     googleClientSecret: GOOGLE_CLIENT_SECRET,
   });
-  const connection = openDatabase(DATABASE_URL);
-  try {
-    instance = createAuth(connection.db, config);
-    return instance;
-  } catch (error) {
-    void connection.close();
-    throw error;
-  }
+  instance = createAuth(configuredDatabase(), config);
+  return instance;
 }

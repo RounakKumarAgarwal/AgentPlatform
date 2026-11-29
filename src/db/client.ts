@@ -8,3 +8,14 @@ export function openDatabase(url: string) {
 }
 
 export type Database = ReturnType<typeof openDatabase>["db"];
+
+let configured: ReturnType<typeof openDatabase> | undefined;
+
+export function configuredDatabase() {
+  if (!configured) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is required");
+    configured = openDatabase(url);
+  }
+  return configured.db;
+}
