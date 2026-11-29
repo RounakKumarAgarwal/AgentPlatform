@@ -8,7 +8,11 @@ import { bots, connections, destinations, tenants } from "../src/db/schema.ts";
 const url = process.env.DATABASE_URL;
 assert(url, "DATABASE_URL is required for real PostgreSQL integration");
 assert.equal(process.env.AGENT_DISPOSABLE_DATABASE, "true");
-const connection = openDatabase(url);
+const localUrl = new URL(url);
+assert(localUrl.hostname === "agent-db-rw" || localUrl.hostname.startsWith("agent-db-rw."));
+localUrl.hostname = "127.0.0.1";
+localUrl.port = "15432";
+const connection = openDatabase(localUrl.toString());
 const db = connection.db;
 try {
   await Promise.all([migrate(db), migrate(db)]);
@@ -34,7 +38,14 @@ try {
       active: true,
     });
     await db.insert(destinations).values([
-      { ...scope, id: providerId, connectionId, externalKey: "provider", provider: true, active: true },
+      {
+        ...scope,
+        id: providerId,
+        connectionId,
+        externalKey: "provider",
+        provider: true,
+        active: true,
+      },
       { ...scope, id: customerId, connectionId, externalKey: "customer", active: true },
     ]);
   }

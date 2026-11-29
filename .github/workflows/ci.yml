@@ -23,6 +23,11 @@ jobs:
       - run: bash scripts/device-validate.sh checks
         env:
           AGENT_STATIC_TEST_REPORT: ${{ runner.temp }}/agent-platform-tests.json
+      - name: Show formatter diff on failed checks
+        if: failure()
+        run: |
+          npm run fmt
+          git diff -- '*.ts' '*.tsx'
       - name: Retain exact static test report
         if: always()
         uses: actions/upload-artifact@v4

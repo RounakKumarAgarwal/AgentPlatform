@@ -23,7 +23,9 @@ export const tenants = pgTable("ap_tenants", {
 export const bots = pgTable(
   "ap_bots",
   {
-    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id),
     id: uuid("id").notNull(),
     name: text("name").notNull(),
     systemPrompt: text("system_prompt"),

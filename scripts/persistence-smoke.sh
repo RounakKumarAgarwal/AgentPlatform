@@ -13,13 +13,7 @@ for attempt in $(seq 1 30); do
   if (echo >/dev/tcp/127.0.0.1/15432) 2>/dev/null; then break; fi
   sleep 1
 done
-uri=$(kubectl -n agent-platform get secret agent-db-app -o jsonpath='{.data.uri}' | base64 -d)
-export DATABASE_URL="${uri/agent-db-rw:5432/127.0.0.1:15432}"
-if [ "$DATABASE_URL" = "$uri" ]; then
-  export DATABASE_URL="${uri/agent-db-rw.agent-platform:5432/127.0.0.1:15432}"
-fi
-test "$DATABASE_URL" != "$uri"
-unset uri
+export DATABASE_URL="$(kubectl -n agent-platform get secret agent-db-app -o jsonpath='{.data.uri}' | base64 -d)"
 export AGENT_DISPOSABLE_DATABASE=true
 mkdir -p evidence
 node scripts/persistence-integration.ts | tee evidence/persistence-repository.txt

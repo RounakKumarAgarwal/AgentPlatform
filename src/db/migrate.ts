@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { pathToFileURL } from "node:url";
 import { openDatabase, type Database } from "./client.ts";
 
-const migration = sql.raw(`
+const migration = `
 CREATE TABLE ap_tenants (
   id uuid PRIMARY KEY, name text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -52,7 +52,7 @@ CREATE TABLE ap_knowledge (
   PRIMARY KEY (tenant_id, bot_id, id),
   FOREIGN KEY (tenant_id, bot_id, conversation_id, source_message_id) REFERENCES ap_messages
 );
-`);
+`;
 
 export async function migrate(db: Database) {
   await db.transaction(async (tx) => {
@@ -69,7 +69,9 @@ export async function migrate(db: Database) {
       throw new Error("Unsupported application database migration version");
     }
     if (versions.length === 0) {
-      await tx.execute(migration);
+      for (const statement of migration.split(";").map((part) => part.trim()).filter(Boolean)) {
+        await tx.execute(sql.raw(statement));
+      }
       await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (1)`);
     }
   });
