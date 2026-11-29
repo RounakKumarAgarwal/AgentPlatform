@@ -26,7 +26,7 @@ DaisyUI, Better Auth, Vercel EVE, Chat SDK adapters, persistence and authorizati
 
 ## Prototype submissions
 
-Use the separate `prototype-submission` branch; place independent MVP work under `MVP/[username]/`. Do not include credentials or change shared infrastructure for individual submissions.
+Use the separate `mvp-gsoc-2027` branch; place independent MVP work under `MVP/[username]/`. Do not include credentials or change shared infrastructure for individual submissions.
 
 ## License
 
