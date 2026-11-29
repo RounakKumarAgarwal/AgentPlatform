@@ -24,9 +24,10 @@ Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable loca
 
 The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomize configuration, Traefik Gateway API, CloudNativePG Barman backups and Velero. The disposable Kubernetes workflow exercises reconciliation, database persistence and restoration of PostgreSQL and a Kubernetes Secret. See [foundation configuration](docs/foundation.md). Better Auth, Vercel EVE, Chat SDK adapters, application persistence and authorization remain implementation work.
 
-## Prototype submissions
+## GSoC 2027 MVP submissions
 
-Use the separate `prototype-submission` branch; place independent MVP work under `MVP/[username]/`. Do not include credentials or change shared infrastructure for individual submissions.
+Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://everhush.vercel.app/ideas/gsoc/2027). Do not submit MVPs against the default development branch.
+
 
 ## License
 
