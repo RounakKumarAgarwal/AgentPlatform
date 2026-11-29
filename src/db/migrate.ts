@@ -69,7 +69,10 @@ export async function migrate(db: Database) {
       throw new Error("Unsupported application database migration version");
     }
     if (versions.length === 0) {
-      for (const statement of migration.split(";").map((part) => part.trim()).filter(Boolean)) {
+      for (const statement of migration
+        .split(";")
+        .map((part) => part.trim())
+        .filter(Boolean)) {
         await tx.execute(sql.raw(statement));
       }
       await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (1)`);

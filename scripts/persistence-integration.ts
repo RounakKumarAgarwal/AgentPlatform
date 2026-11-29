@@ -23,9 +23,9 @@ try {
     { id: a.tenantId, name: "CI tenant A" },
     { id: b.tenantId, name: "CI tenant B" },
   ]);
-  await db.insert(bots).values(
-    [a, b, c].map(({ tenantId, botId }) => ({ tenantId, id: botId, name: "CI bot" })),
-  );
+  await db
+    .insert(bots)
+    .values([a, b, c].map(({ tenantId, botId }) => ({ tenantId, id: botId, name: "CI bot" })));
   const connectionId = randomUUID();
   const providerId = randomUUID();
   const customerId = randomUUID();
@@ -91,7 +91,9 @@ try {
   assert.equal((await repo.sharedKnowledge()).length, 1);
   assert.equal((await other.sharedKnowledge()).length, 0);
   assert.equal((await sibling.sharedKnowledge()).length, 0);
-  console.log("PostgreSQL migrations, isolation, deduplication, history and knowledge checks passed");
+  console.log(
+    "PostgreSQL migrations, isolation, deduplication, history and knowledge checks passed",
+  );
 } finally {
   await connection.close();
 }
