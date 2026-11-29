@@ -14,3 +14,7 @@ Normative contract: [ideas/chatbot.md](../ideas/chatbot.md), copied verbatim fro
 ## Current known failure
 
 The earlier foundation workflow (run 46252455800) passed static checks, OCI build, K3s/CloudNativePG and HTTP liveness, then timed out starting the disposable S3 deployment. The replacement CI-only S3 service and diagnostics in this increment require a new successful Actions run.
+
+## Tenant/bot persistence increment
+
+Adds a transactional, checksum-verified migration ledger and a deployment init container for schema migrations; real Drizzle/PostgreSQL tenant registration, membership, bot configuration and capability grants; and isolated real database CI tests. The repository interface accepts a server-verified principal, not a client-supplied identity. It is not exposed over HTTP until the required Better Auth boundary is implemented. No production users, administrator IDs or bots are seeded. Further principal/account lifecycle and membership management remain pending.

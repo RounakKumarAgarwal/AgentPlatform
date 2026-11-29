@@ -10,6 +10,12 @@ patches:
       name: agent-api
     patch: |-
       - op: replace
+        path: /spec/template/spec/initContainers/0/image
+        value: registry.example.invalid/agent-platform@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      - op: replace
+        path: /spec/template/spec/initContainers/0/imagePullPolicy
+        value: IfNotPresent
+      - op: replace
         path: /spec/template/spec/containers/0/image
         value: registry.example.invalid/agent-platform@sha256:0000000000000000000000000000000000000000000000000000000000000000
       - op: replace

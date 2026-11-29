@@ -56,6 +56,8 @@ jobs:
         run: bash scripts/build-oci.sh k3s
       - name: Deploy Kubernetes manifests and verify actual API liveness
         run: bash scripts/kubernetes-smoke.sh
+      - name: Validate tenant and bot persistence against PostgreSQL
+        run: bash scripts/platform-db-smoke.sh
       - name: Reconcile foundation with Argo CD and Gateway API
         run: bash scripts/gitops-ci.sh
       - name: Verify PostgreSQL persistence and real backup restores

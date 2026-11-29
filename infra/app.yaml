@@ -18,6 +18,17 @@ spec:
         runAsUser: 1000
         runAsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
+      initContainers:
+      - name: migrate
+        image: localhost/agent-platform:ci
+        imagePullPolicy: Never
+        command: ["node", "/app/src/db/migrate.ts"]
+        env:
+        - name: DATABASE_URL
+          valueFrom: {secretKeyRef: {name: agent-db-app, key: uri}}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities: {drop: ["ALL"]}
       containers:
       - name: api
         image: localhost/agent-platform:ci
