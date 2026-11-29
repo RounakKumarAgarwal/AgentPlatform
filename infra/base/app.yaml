@@ -39,6 +39,14 @@ spec:
         env:
         - name: DATABASE_URL
           valueFrom: {secretKeyRef: {name: agent-db-app, key: uri}}
+        - name: BETTER_AUTH_URL
+          valueFrom: {configMapKeyRef: {name: agent-auth-config, key: base-url, optional: true}}
+        - name: BETTER_AUTH_SECRET
+          valueFrom: {secretKeyRef: {name: agent-auth-credentials, key: secret, optional: true}}
+        - name: GOOGLE_CLIENT_ID
+          valueFrom: {secretKeyRef: {name: agent-auth-credentials, key: google-client-id, optional: true}}
+        - name: GOOGLE_CLIENT_SECRET
+          valueFrom: {secretKeyRef: {name: agent-auth-credentials, key: google-client-secret, optional: true}}
         readinessProbe:
           httpGet: {path: /api/v1/ready, port: http}
           initialDelaySeconds: 5

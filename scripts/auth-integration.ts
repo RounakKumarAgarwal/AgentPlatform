@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { testUtils } from "better-auth/plugins";
 import { sql } from "drizzle-orm";
@@ -22,9 +22,12 @@ const db = connection.db;
 
 try {
   await migrate(db);
+  const { BETTER_AUTH_URL, BETTER_AUTH_SECRET } = process.env;
+  assert.equal(BETTER_AUTH_URL, "http://localhost:13000");
+  assert(BETTER_AUTH_SECRET);
   const config = {
-    baseURL: "https://agent-ci.example.invalid",
-    secret: randomBytes(32).toString("base64"),
+    baseURL: BETTER_AUTH_URL,
+    secret: BETTER_AUTH_SECRET,
     googleClientId: "ci-only",
     googleClientSecret: "ci-only",
   };
@@ -132,7 +135,44 @@ try {
     (repository) => repository.directory({ search: "", page: 1, pageSize: 1 }),
   );
   assert.equal(denied.status, 403);
-  console.log("Authenticated management, capability revocation and directory checks passed");
+  const actualSession = await fetch(config.baseURL + "/api/auth/get-session", {
+    headers: aLogin.headers,
+  });
+  assert.equal(actualSession.status, 200);
+  const actualSessionData = (await actualSession.json()) as { user: { id: string } };
+  assert.equal(actualSessionData.user.id, a.id);
+  const actualTenants = await fetch(config.baseURL + "/api/v1/tenants", { headers: aLogin.headers });
+  assert.equal(actualTenants.status, 200);
+  const actualRows = (await actualTenants.json()) as { id: string }[];
+  assert.deepEqual(actualRows.map((row) => row.id), [tenantId]);
+  const actualForbidden = await fetch(config.baseURL + "/api/v1/admin/users", {
+    headers: aLogin.headers,
+  });
+  assert.equal(actualForbidden.status, 403);
+  const actualDirectory = await fetch(
+    config.baseURL + "/api/v1/admin/users?search=" + encodeURIComponent(a.email),
+    { headers: bLogin.headers },
+  );
+  assert.equal(actualDirectory.status, 200);
+  const actualUsers = (await actualDirectory.json()) as { visibleEmails: string[] };
+  assert.deepEqual(actualUsers.visibleEmails, [a.email]);
+  const actualCreate = await fetch(config.baseURL + "/api/v1/bots", {
+    method: "POST",
+    headers: new Headers([
+      ...aLogin.headers,
+      ["origin", config.baseURL],
+      ["content-type", "application/json"],
+    ]),
+    body: JSON.stringify({
+      tenantId,
+      settings: { ...settings, name: "CI HTTP bot", attachments: false },
+    }),
+  });
+  assert.equal(actualCreate.status, 200);
+  const page = await fetch(config.baseURL);
+  assert.equal(page.status, 200);
+  assert((await page.text()).includes("Agent Platform"));
+  console.log("Authenticated Vinext HTTP, management and directory checks passed");
   await db.execute(sql`DELETE FROM ap_platform_admins WHERE user_id = ${b.id}`);
   await assert.rejects(bAccess.requirePlatformAdmin());
   await db.execute(sql`DELETE FROM ap_auth_session WHERE user_id = ${a.id}`);

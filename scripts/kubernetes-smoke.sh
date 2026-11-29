@@ -6,6 +6,11 @@ if [ "${AGENT_DISPOSABLE_DEVICE:-}" != true ]; then
   test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 fi
 mkdir -p evidence
+# Test-only credentials are generated in the disposable cluster; never commit them.
+kubectl -n agent-platform create configmap agent-auth-config --from-literal=base-url=http://localhost:13000
+kubectl -n agent-platform create secret generic agent-auth-credentials \
+  --from-literal=secret="$(openssl rand -hex 32)" \
+  --from-literal=google-client-id=ci-only --from-literal=google-client-secret=ci-only
 kubectl apply --dry-run=server -f infra/base/app.yaml
 kubectl apply -f infra/base/app.yaml
 kubectl -n agent-platform rollout status deployment/agent-api --timeout=300s
