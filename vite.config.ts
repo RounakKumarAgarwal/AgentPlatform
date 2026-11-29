@@ -36,6 +36,7 @@ export default defineConfig({
       ".github/**",
       "package-lock.json",
       "docs/**",
+      "ideas/**",
       "LICENSE",
       "NOTICE",
       "README.md",
