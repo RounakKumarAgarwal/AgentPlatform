@@ -1,20 +1,22 @@
-name: Resolve EVE dependency lock
+name: Qualify EVE and Chat SDK runtime
 on:
   push:
     branches: [ci/eve-lock]
 permissions:
   contents: read
 jobs:
-  lock:
+  runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: cp package-lock.json /tmp/original-agent-lock.json
-      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - run: node scripts/report-lock-delta.ts /tmp/original-agent-lock.json package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npm exec eve -- --version
+      - run: bash scripts/eve-runtime-probe.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eve-runtime-probe
+          path: evidence/
