@@ -9,7 +9,9 @@ const valueSchema = z.string().min(1).max(65536);
 const scopeSchema = z.object({ tenantId: z.uuid(), botId: z.uuid() }).strict();
 const accessSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("all") }).strict(),
-  z.object({ kind: z.literal("provider"), destinations: z.array(z.uuid()).min(1).max(100) }).strict(),
+  z
+    .object({ kind: z.literal("provider"), destinations: z.array(z.uuid()).min(1).max(100) })
+    .strict(),
 ]);
 
 function httpsOrigin(value: string) {

@@ -20,10 +20,13 @@ test("authenticated ciphertext is randomized and bound to the owning record", ()
 });
 
 test("multiline assignments preserve values and reject ambiguity", () => {
-  assert.deepEqual([...parseAssignments("API_KEY=a=b\r\nTOKEN= spaced ")], [
-    ["API_KEY", "a=b"],
-    ["TOKEN", " spaced "],
-  ]);
+  assert.deepEqual(
+    [...parseAssignments("API_KEY=a=b\r\nTOKEN= spaced ")],
+    [
+      ["API_KEY", "a=b"],
+      ["TOKEN", " spaced "],
+    ],
+  );
   assert.throws(() => parseAssignments("KEY=a\nKEY=b"));
   assert.throws(() => parseAssignments("KEY="));
   assert.throws(() => parseAssignments("not an assignment"));
