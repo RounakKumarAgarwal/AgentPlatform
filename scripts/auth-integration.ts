@@ -7,7 +7,11 @@ import { openDatabase } from "../src/db/client.ts";
 import { migrate } from "../src/db/migrate.ts";
 import { createAuth } from "../src/auth/server.ts";
 import { principals, user } from "../src/auth/schema.ts";
-import { provisionPlatformAdmin, resolvePrincipal, requirePlatformAdmin } from "../src/auth/principal.ts";
+import {
+  provisionPlatformAdmin,
+  resolvePrincipal,
+  requirePlatformAdmin,
+} from "../src/auth/principal.ts";
 
 assert.equal(process.env.AGENT_DISPOSABLE_DATABASE, "true");
 assert(process.env.DATABASE_URL);
@@ -64,12 +68,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     let body = "";
     for await (const chunk of req) body += String(chunk);
     const form = new URLSearchParams(body);
-    const basic = req.headers.authorization ===
+    const basic =
+      req.headers.authorization ===
       "Basic " + Buffer.from(clientId + ":" + clientSecret).toString("base64");
     const post = form.get("client_id") === clientId && form.get("client_secret") === clientSecret;
     const verifier = form.get("code_verifier");
-    pkceVerified = !!verifier &&
-      createHash("sha256").update(verifier).digest("base64url") === challenge;
+    pkceVerified =
+      !!verifier && createHash("sha256").update(verifier).digest("base64url") === challenge;
     if (!pkceVerified || (!basic && !post) || form.get("code") !== code) {
       json({ error: "invalid_grant" }, 400);
       return;
@@ -134,7 +139,11 @@ try {
       new Request(baseUrl + "/api/auth/sign-in/social", {
         method: "POST",
         headers: { Origin: baseUrl, "Content-Type": "application/json" },
-        body: JSON.stringify({ provider: "oidc", callbackURL: baseUrl + "/", disableRedirect: true }),
+        body: JSON.stringify({
+          provider: "oidc",
+          callbackURL: baseUrl + "/",
+          disableRedirect: true,
+        }),
       }),
     );
     assert.equal(start.status, 200, "OIDC authorization initialization failed");
@@ -154,7 +163,11 @@ try {
     callback.searchParams.set("state", state);
     const response = await auth.handler(new Request(callback, { headers: { Cookie: cookie() } }));
     assert.equal(response.status, 302, "OIDC callback failed");
-    assert.equal(response.headers.get("location"), baseUrl + "/", "Unexpected callback destination");
+    assert.equal(
+      response.headers.get("location"),
+      baseUrl + "/",
+      "Unexpected callback destination",
+    );
     assert(pkceVerified, "Token exchange did not validate PKCE");
     capture(response);
     const headers = new Headers({ Cookie: cookie() });
@@ -186,6 +199,6 @@ try {
 } finally {
   await connection.close();
   await new Promise<void>((resolve, reject) => {
-    provider.close((error) => error ? reject(error) : resolve());
+    provider.close((error) => (error ? reject(error) : resolve()));
   });
 }
