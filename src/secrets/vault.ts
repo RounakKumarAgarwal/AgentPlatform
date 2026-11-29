@@ -39,7 +39,11 @@ export function parseAssignments(input: string) {
 // Internal server-side repository. Callers must authenticate management operations
 // and derive execution scope from verified routing, never from agent input.
 // No HTTP, tool or client entry point may return resolved plaintext.
-export function botVault(db: Pick<Database, "execute" | "transaction">, requestedScope: BotScope, encodedKey: string) {
+export function botVault(
+  db: Pick<Database, "execute" | "transaction">,
+  requestedScope: BotScope,
+  encodedKey: string,
+) {
   const { tenantId, botId } = scopeSchema.parse(requestedScope);
   const cipher = vaultCipher(encodedKey);
   const binding = (name: string) => [tenantId, botId, name];

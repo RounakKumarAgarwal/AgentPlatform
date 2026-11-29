@@ -38,12 +38,15 @@ export function BotVault({ tenantId, botId }: { tenantId: string; botId: string 
     const submitted = assignments;
     setAssignments("");
     try {
-      await api(path, jsonRequest("POST", {
-        scope,
-        assignments: submitted,
-        origin,
-        access: kind === "all" ? { kind } : { kind, destinations },
-      }));
+      await api(
+        path,
+        jsonRequest("POST", {
+          scope,
+          assignments: submitted,
+          origin,
+          access: kind === "all" ? { kind } : { kind, destinations },
+        }),
+      );
       setVault(await api<Vault>(path + "?" + query));
     } catch {
       setError("Secret save failed. Re-enter values to try again.");
@@ -75,16 +78,40 @@ export function BotVault({ tenantId, botId }: { tenantId: string; botId: string 
           <>
             <table className="table">
               <thead>
-                <tr><th>Name</th><th>Value</th><th>Approved origin</th><th>Access</th><th>Action</th></tr>
+                <tr>
+                  <th>Name</th>
+                  <th>Value</th>
+                  <th>Approved origin</th>
+                  <th>Access</th>
+                  <th>Action</th>
+                </tr>
               </thead>
               <tbody>
                 {vault.entries.map((entry) => (
                   <tr key={entry.name}>
-                    <td>{entry.name}</td><td>••••••••</td><td>{entry.origin}</td>
-                    <td>{entry.access_scope === "all" ? "All conversations" : entry.destinations.map(
-                      (id) => vault.destinations.find((destination) => destination.id === id)?.external_key ?? "Unavailable destination",
-                    ).join(", ")}</td>
-                    <td><button className="btn" disabled={busy} onClick={() => void remove(entry.name)}>Remove</button></td>
+                    <td>{entry.name}</td>
+                    <td>••••••••</td>
+                    <td>{entry.origin}</td>
+                    <td>
+                      {entry.access_scope === "all"
+                        ? "All conversations"
+                        : entry.destinations
+                            .map(
+                              (id) =>
+                                vault.destinations.find((destination) => destination.id === id)
+                                  ?.external_key ?? "Unavailable destination",
+                            )
+                            .join(", ")}
+                    </td>
+                    <td>
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() => void remove(entry.name)}
+                      >
+                        Remove
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -93,34 +120,65 @@ export function BotVault({ tenantId, botId }: { tenantId: string; botId: string 
               <p>Submit new values or rotate existing names. Saved values are never displayed.</p>
               <label>
                 KEY=VALUE assignments
-                <textarea className="textarea" autoComplete="off" spellCheck={false} required
-                  maxLength={60000} value={assignments} onChange={(event) => setAssignments(event.target.value)} />
+                <textarea
+                  className="textarea"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                  maxLength={60000}
+                  value={assignments}
+                  onChange={(event) => setAssignments(event.target.value)}
+                />
               </label>
               <label>
                 Approved HTTPS origin
-                <input className="input" type="url" required value={origin} onChange={(event) => setOrigin(event.target.value)} />
+                <input
+                  className="input"
+                  type="url"
+                  required
+                  value={origin}
+                  onChange={(event) => setOrigin(event.target.value)}
+                />
               </label>
               <label>
                 Access
-                <select className="select" value={kind} onChange={(event) => setKind(event.target.value === "all" ? "all" : "provider")}>
+                <select
+                  className="select"
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value === "all" ? "all" : "provider")}
+                >
                   <option value="provider">Selected provider destinations</option>
                   <option value="all">All authorized conversations</option>
                 </select>
               </label>
               {kind === "provider" && (
                 <>
-                  {vault.destinations.length === 0 && <p>No active provider destinations are available.</p>}
+                  {vault.destinations.length === 0 && (
+                    <p>No active provider destinations are available.</p>
+                  )}
                   {vault.destinations.map((destination) => (
                     <label key={destination.id}>
-                      <input type="checkbox" className="checkbox" checked={destinations.includes(destination.id)}
-                        onChange={(event) => setDestinations((current) => event.target.checked
-                          ? [...current, destination.id] : current.filter((id) => id !== destination.id))} />
+                      <input
+                        type="checkbox"
+                        className="checkbox"
+                        checked={destinations.includes(destination.id)}
+                        onChange={(event) =>
+                          setDestinations((current) =>
+                            event.target.checked
+                              ? [...current, destination.id]
+                              : current.filter((id) => id !== destination.id),
+                          )
+                        }
+                      />
                       {destination.external_key}
                     </label>
                   ))}
                 </>
               )}
-              <button className="btn btn-primary" disabled={busy || (kind === "provider" && destinations.length === 0)}>
+              <button
+                className="btn btn-primary"
+                disabled={busy || (kind === "provider" && destinations.length === 0)}
+              >
                 Save secrets
               </button>
             </form>

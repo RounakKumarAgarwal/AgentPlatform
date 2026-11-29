@@ -62,7 +62,11 @@ export function createManagementHandler(
       if (error instanceof AuthorizationError) {
         return Response.json({ error: "Operation not authorized" }, { status: 403 });
       }
-      if (error instanceof z.ZodError || error instanceof InvalidRequest || error instanceof InvalidVaultInput) {
+      if (
+        error instanceof z.ZodError ||
+        error instanceof InvalidRequest ||
+        error instanceof InvalidVaultInput
+      ) {
         return Response.json({ error: "Invalid request" }, { status: 400 });
       }
       return Response.json({ error: "Operation failed" }, { status: 500 });

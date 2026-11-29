@@ -7,8 +7,14 @@ import { accessSchema, botVault, parseAssignments } from "../secrets/vault.ts";
 const scopeSchema = z.object({ tenantId: z.uuid(), botId: z.uuid() }).strict();
 const originSchema = z.url().refine((value) => {
   const url = new URL(value);
-  return url.protocol === "https:" && !url.username && !url.password &&
-    url.pathname === "/" && !url.search && !url.hash;
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    url.pathname === "/" &&
+    !url.search &&
+    !url.hash
+  );
 }, "An HTTPS origin without a path or credentials is required");
 
 export const vaultSaveInput = z
