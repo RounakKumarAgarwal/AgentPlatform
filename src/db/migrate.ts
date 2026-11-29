@@ -54,6 +54,25 @@ CREATE TABLE ap_knowledge (
 );
 `;
 
+const vaultMigration = `
+CREATE TABLE ap_bot_secrets (
+  tenant_id uuid NOT NULL, bot_id uuid NOT NULL, name text NOT NULL,
+  ciphertext text NOT NULL, access_scope text NOT NULL, origin text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, bot_id, name),
+  FOREIGN KEY (tenant_id, bot_id) REFERENCES ap_bots,
+  CHECK (access_scope IN ('all', 'provider'))
+);
+CREATE TABLE ap_secret_destinations (
+  tenant_id uuid NOT NULL, bot_id uuid NOT NULL, name text NOT NULL, destination_id uuid NOT NULL,
+  PRIMARY KEY (tenant_id, bot_id, name, destination_id),
+  FOREIGN KEY (tenant_id, bot_id, name) REFERENCES ap_bot_secrets ON DELETE CASCADE,
+  FOREIGN KEY (tenant_id, bot_id, destination_id) REFERENCES ap_destinations
+);
+`;
+
+const migrations = [migration, vaultMigration];
+
 export async function migrate(db: Database) {
   await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(721034625)`);
@@ -65,17 +84,20 @@ export async function migrate(db: Database) {
     const versions = await tx.execute<{ version: number }>(
       sql`SELECT version FROM ap_schema_migrations ORDER BY version`,
     );
-    if (versions.some((row) => row.version !== 1)) {
+    if (
+      versions.length > migrations.length ||
+      versions.some((row, index) => row.version !== index + 1)
+    ) {
       throw new Error("Unsupported application database migration version");
     }
-    if (versions.length === 0) {
-      for (const statement of migration
+    for (let index = versions.length; index < migrations.length; index++) {
+      for (const statement of migrations[index]
         .split(";")
         .map((part) => part.trim())
         .filter(Boolean)) {
         await tx.execute(sql.raw(statement));
       }
-      await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (1)`);
+      await tx.execute(sql`INSERT INTO ap_schema_migrations (version) VALUES (${index + 1})`);
     }
   });
 }

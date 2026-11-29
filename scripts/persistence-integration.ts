@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { botVault } from "../src/secrets/vault.ts";
+import { sql } from "drizzle-orm";
 import { openDatabase } from "../src/db/client.ts";
 import { migrate } from "../src/db/migrate.ts";
 import { conversationRepository } from "../src/db/conversation-repository.ts";
@@ -91,6 +93,37 @@ try {
   assert.equal((await repo.sharedKnowledge()).length, 1);
   assert.equal((await other.sharedKnowledge()).length, 0);
   assert.equal((await sibling.sharedKnowledge()).length, 0);
+  const key = randomBytes(32).toString("base64");
+  const vault = botVault(db, a, key);
+  const foreignVault = botVault(db, b, key);
+  const origin = "https://service.example.invalid";
+  const token = randomUUID();
+  await vault.save("TOKEN", token, origin, { kind: "provider", destinations: [providerId] });
+  assert.equal(await vault.resolveForRequest(first, "TOKEN", origin), token);
+  await assert.rejects(vault.resolveForRequest(customer, "TOKEN", origin));
+  await assert.rejects(vault.resolveForRequest(first, "TOKEN", "https://other.example.invalid"));
+  await assert.rejects(foreignVault.resolveForRequest(foreign, "TOKEN", origin));
+  await assert.rejects(vault.resolveForRequest(siblingConversation, "TOKEN", origin));
+  assert(!JSON.stringify(await vault.list()).includes(token));
+  const stored = await db.execute<{ ciphertext: string }>(
+    sql`SELECT ciphertext FROM ap_bot_secrets WHERE tenant_id = ${a.tenantId}`,
+  );
+  assert.equal(stored.length, 1);
+  assert(!stored[0].ciphertext.includes(token));
+  await assert.rejects(
+    vault.save("TOKEN", "replacement", origin, { kind: "provider", destinations: [customerId] }),
+  );
+  assert.equal(await vault.resolveForRequest(first, "TOKEN", origin), token);
+  await vault.save("TOKEN", "rotated", origin, { kind: "all" });
+  assert.equal(await vault.resolveForRequest(customer, "TOKEN", origin), "rotated");
+  await db.execute(sql`
+    UPDATE ap_destinations SET active = false
+    WHERE tenant_id = ${a.tenantId} AND bot_id = ${a.botId} AND id = ${customerId}
+  `);
+  await assert.rejects(vault.resolveForRequest(customer, "TOKEN", origin));
+  await vault.remove("TOKEN");
+  await assert.rejects(vault.resolveForRequest(first, "TOKEN", origin));
+  console.log("Encrypted bot vault, rotation, revocation and destination checks passed");
   console.log(
     "PostgreSQL migrations, isolation, deduplication, history and knowledge checks passed",
   );
