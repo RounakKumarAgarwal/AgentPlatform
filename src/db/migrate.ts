@@ -71,7 +71,29 @@ CREATE TABLE ap_secret_destinations (
 );
 `;
 
-const migrations = [migration, vaultMigration];
+const tasksMigration = `
+CREATE TABLE ap_tasks (
+  tenant_id uuid NOT NULL, bot_id uuid NOT NULL, id uuid NOT NULL,
+  conversation_id uuid, idempotency_key text NOT NULL, handler text NOT NULL,
+  payload jsonb NOT NULL, status text NOT NULL DEFAULT 'queued',
+  attempts integer NOT NULL DEFAULT 0, max_attempts integer NOT NULL,
+  available_at timestamptz NOT NULL DEFAULT now(), lease_id uuid, lease_until timestamptz,
+  checkpoint jsonb, result jsonb, failure text, cancel_requested_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, bot_id, id), UNIQUE (tenant_id, bot_id, idempotency_key),
+  FOREIGN KEY (tenant_id, bot_id) REFERENCES ap_bots,
+  FOREIGN KEY (tenant_id, bot_id, conversation_id) REFERENCES ap_conversations,
+  CHECK (status IN ('queued', 'retrying', 'running', 'waiting-for-external-event',
+    'waiting-for-human', 'succeeded', 'failed', 'cancelled', 'expired')),
+  CHECK (attempts >= 0 AND max_attempts >= 1 AND attempts <= max_attempts),
+  CHECK ((status = 'running' AND lease_id IS NOT NULL AND lease_until IS NOT NULL)
+    OR (status <> 'running' AND lease_id IS NULL AND lease_until IS NULL))
+);
+CREATE INDEX ap_task_due ON ap_tasks (tenant_id, bot_id, available_at, id)
+  WHERE status IN ('queued', 'retrying');
+`;
+
+const migrations = [migration, vaultMigration, tasksMigration];
 
 export async function migrate(db: Database) {
   await db.transaction(async (tx) => {

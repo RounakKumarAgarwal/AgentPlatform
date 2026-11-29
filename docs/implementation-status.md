@@ -22,3 +22,5 @@ Core Drizzle schema, transactional versioned migration, and internal scoped conv
 Both jobs passed at main commit `b49419078b7005e23601553952da87a4b937021f` in [run 46265414335](https://github.com/everhush/AgentPlatform/actions/runs/46265414335), including real database and Secret restoration.
 
 The next increment adds the internal encrypted bot vault and migration 2. It validates origin and conversation scope, masks listed values and supports rotation/revocation. It has no exposed plaintext API. The authenticated management layer, trusted network executor, background task binding and actual EVE integration remain to be implemented. CI must qualify this increment before it is considered complete.
+
+The next persistence increment adds durable task records, idempotent enqueue, lease acquisition/renewal, checkpoints, bounded attempts, fencing, explicit reconciliation of expired leases and cancellation. It does not yet run EVE tasks or implement scheduler, dependency graph, event cursors, outbox, handler registration or user-facing controls. These require further increments and validation.
