@@ -140,7 +140,9 @@ try {
   assert.equal(accepted.filter((item) => !item.duplicate).length, 1);
   await assert.rejects(tasks.enqueue({ ...task, payload: { different: true } }));
   await assert.rejects(otherTasks.inspect(accepted[0].id));
-  await assert.rejects(tasks.enqueue({ ...task, idempotencyKey: "wrong", conversationId: foreign }));
+  await assert.rejects(
+    tasks.enqueue({ ...task, idempotencyKey: "wrong", conversationId: foreign }),
+  );
   const claims = await Promise.all([tasks.claim(30), tasks.claim(30)]);
   const claimed = claims.find((item) => item !== null);
   assert(claimed);
@@ -164,7 +166,10 @@ try {
   await assert.rejects(tasks.checkpoint(lease, { position: 2 }));
   await tasks.cancel(resumed.id);
   await assert.rejects(
-    tasks.finish({ id: resumed.id, leaseId: resumed.lease_id }, { status: "succeeded", result: null }),
+    tasks.finish(
+      { id: resumed.id, leaseId: resumed.lease_id },
+      { status: "succeeded", result: null },
+    ),
   );
   assert.equal((await tasks.inspect(resumed.id)).status, "cancelled");
   const second = await tasks.enqueue({ ...task, idempotencyKey: "event-2", maxAttempts: 1 });

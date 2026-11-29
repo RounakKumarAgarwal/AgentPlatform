@@ -101,73 +101,87 @@ export function taskRepository(db: Database, requestedScope: BotScope) {
 
     async heartbeat(lease: Lease, leaseSeconds: number) {
       const seconds = duration.parse(leaseSeconds);
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET lease_until = clock_timestamp() + ${seconds} * interval '1 second',
           updated_at = clock_timestamp()
         WHERE ${fenced(lease)} RETURNING id
-      `));
+      `),
+      );
     },
 
     async checkpoint(lease: Lease, requested: unknown) {
       const value = JSON.stringify(z.json().parse(requested));
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET checkpoint = ${value}::jsonb, updated_at = clock_timestamp()
         WHERE ${fenced(lease)} RETURNING id
-      `));
+      `),
+      );
     },
 
     async finish(lease: Lease, requested: z.input<typeof outcomeSchema>) {
       const outcome = outcomeSchema.parse(requested);
       const result = outcome.status === "succeeded" ? JSON.stringify(outcome.result) : null;
       const reason = outcome.status === "failed" ? outcome.reason : null;
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET status = ${outcome.status}, result = ${result}::jsonb,
           failure = ${reason}, lease_id = NULL, lease_until = NULL, updated_at = clock_timestamp()
         WHERE ${fenced(lease)} RETURNING id
-      `));
+      `),
+      );
     },
 
     // Retry is an explicit decision by the owning handler after checking side effects.
     async retry(lease: Lease, delaySeconds: number, reason: string) {
       const delay = duration.parse(delaySeconds);
       const failure = z.string().min(1).max(2000).parse(reason);
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET status = CASE WHEN attempts < max_attempts THEN 'retrying' ELSE 'failed' END,
           failure = ${failure}, available_at = clock_timestamp() + ${delay} * interval '1 second',
           lease_id = NULL, lease_until = NULL, updated_at = clock_timestamp()
         WHERE ${fenced(lease)} RETURNING id
-      `));
+      `),
+      );
     },
 
     // An expired lease does not automatically repeat a potentially accepted external effect.
     async fenceExpired(id: string) {
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET status = 'waiting-for-external-event',
           failure = 'Expired worker lease requires reconciliation',
           lease_id = NULL, lease_until = NULL, updated_at = clock_timestamp()
         WHERE ${owner} AND id = ${z.uuid().parse(id)} AND status = 'running'
           AND lease_until <= clock_timestamp() RETURNING id
-      `));
+      `),
+      );
     },
 
     // Only an authorized handler can resume after human input or reconciliation.
     async resume(id: string) {
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET status = 'queued', available_at = clock_timestamp(),
           updated_at = clock_timestamp()
         WHERE ${owner} AND id = ${z.uuid().parse(id)}
           AND status IN ('waiting-for-human', 'waiting-for-external-event')
           AND attempts < max_attempts RETURNING id
-      `));
+      `),
+      );
     },
 
     async cancel(id: string) {
-      requireUpdated(await db.execute<{ id: string }>(sql`
+      requireUpdated(
+        await db.execute<{ id: string }>(sql`
         UPDATE ap_tasks SET status = 'cancelled', cancel_requested_at = clock_timestamp(),
           lease_id = NULL, lease_until = NULL, updated_at = clock_timestamp()
         WHERE ${owner} AND id = ${z.uuid().parse(id)}
           AND status NOT IN ('succeeded', 'failed', 'cancelled', 'expired') RETURNING id
-      `));
+      `),
+      );
     },
   };
 }
