@@ -13,6 +13,13 @@ repo=https://github.com/everhush/AgentPlatform.git
 git ls-remote "$repo" >/dev/null
 kubectl create namespace argocd
 kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.3/manifests/install.yaml
+# Redis is required by the repository server. Fail at the missing dependency
+# rather than waiting for an unrelated manifest-generation deadline.
+if ! kubectl -n argocd rollout status deploy/argocd-redis --timeout=300s; then
+  kubectl -n argocd get events --sort-by=.lastTimestamp >&2
+  kubectl -n argocd describe pods -l app.kubernetes.io/name=argocd-redis >&2
+  exit 1
+fi
 kubectl -n argocd rollout status deploy/argocd-repo-server --timeout=300s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
 kubectl wait crd/applications.argoproj.io --for=condition=Established --timeout=180s

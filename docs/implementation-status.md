@@ -18,3 +18,5 @@ Commit `d7c4570701796273dba3ea42ad8c335c98c5096e` passed both CI jobs in [run 46
 ## Current increment
 
 Core Drizzle schema, transactional versioned migration, and internal scoped conversation repository are added. CI must validate real PostgreSQL migration concurrency, tenant and bot isolation, message deduplication, history search and provider-only shared knowledge. No public management or chat endpoints are enabled before verified authentication and adapter integration.
+
+The persistence checks passed in [run 46264195554](https://github.com/everhush/AgentPlatform/actions/runs/46264195554), but the subsequent Argo CD reconciliation failed with its Redis Pod in ImagePullBackOff. The next CI run checks Redis readiness explicitly and retains its events on failure. Do not claim full validation of this increment until the remaining checks pass.
