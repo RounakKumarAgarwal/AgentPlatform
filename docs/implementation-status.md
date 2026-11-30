@@ -1,6 +1,6 @@
 # Implementation status
 
-Normative contract: [ideas/chatbot.md](../ideas/chatbot.md), copied verbatim from upstream blob `1a2340c8b8501f1dd009f9ded83bd70021170c97`. Application source is TypeScript/TSX; deployment is Kubernetes only, with Buildah OCI images, no Dockerfile or Docker runtime. Generated JavaScript from the TypeScript build is normal build output, not authored source.
+Normative contract: [ideas/chatbot.md](../ideas/chatbot.md), the canonical living specification, originally copied verbatim from upstream blob `1a2340c8b8501f1dd009f9ded83bd70021170c97`. Future specification changes belong in this repository. Application source is TypeScript/TSX; deployment is Kubernetes only, with Buildah OCI images, no Dockerfile or Docker runtime. Generated JavaScript from the TypeScript build is normal build output, not authored source.
 
 ## Validation gates
 

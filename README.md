@@ -2,7 +2,7 @@
 
 A generic multi-tenant platform for configuring and running logical chat agents across messaging platforms.
 
-This repository contains the initial application scaffold, not an implemented agent service. The [implementation contract](ideas/chatbot.md) (copied from the [upstream living specification](https://github.com/imxade/idea-proposals/blob/master/ideas/chatbot.md)) defines the implementation scope.
+This repository contains the initial application scaffold, not an implemented agent service. The [living technical specification](ideas/chatbot.md) is the canonical implementation contract for this repository. Maintain architecture, requirements and acceptance criteria in that file.
 
 ## Development
 
