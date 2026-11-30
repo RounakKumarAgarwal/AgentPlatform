@@ -1,6 +1,6 @@
 # Contributing
 
-Read the [README](README.md), [Kubernetes deployment guide](docs/managed-kubernetes.md) and [living specification](ideas/chatbot.md). Branch from the current default branch, keep changes focused and add relevant regression tests.
+Read the [README](README.md), [Kubernetes deployment guide](docs/managed-kubernetes.md) and [living specification](docs/spec.md). Branch from the current default branch, keep changes focused and add relevant regression tests.
 
 Use Node.js 24.11+ (24.x) and run `bash scripts/device-validate.sh checks` (locked install, formatting, typecheck, lint, tests and build). Kubernetes is the only deployment target. On an authorized disposable Linux host, follow the deployment guide for actual K3s qualification; do not modify existing or shared clusters. Do not introduce Dockerfiles, Compose or VM-specific infrastructure.
 
