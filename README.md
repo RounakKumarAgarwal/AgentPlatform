@@ -24,9 +24,9 @@ Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable loca
 
 The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomize configuration, Traefik Gateway API, CloudNativePG Barman backups and Velero. The disposable Kubernetes workflow exercises reconciliation, database persistence and restoration of PostgreSQL and a Kubernetes Secret. See [foundation configuration](docs/foundation.md). Better Auth, Vercel EVE, Chat SDK adapters, application persistence and authorization remain implementation work.
 
-## GSoC 2027 MVP submissions
+## GSoC 2027 prototype submissions
 
-Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Submit one consolidated MVP covering the project scope. Start its PR title with `[MVP]` (e.g. `[MVP] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit MVPs against the default development branch.
+Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/prototype-gsoc-2027/prototype), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit prototypes against the default development branch.
 
 
 ## License
