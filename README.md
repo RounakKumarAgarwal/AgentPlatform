@@ -26,7 +26,7 @@ The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomi
 
 ## GSoC 2027 MVP submissions
 
-Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Start the PR title with `[MVP]` (e.g. `[MVP] Initial implementation`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit MVPs against the default development branch.
+Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Submit one consolidated MVP covering the project scope. Start its PR title with `[MVP]` (e.g. `[MVP] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit MVPs against the default development branch.
 
 
 ## License
