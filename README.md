@@ -1,6 +1,18 @@
-# Agent Platform
+# Agent Platform: Configurable AI agents for communities and businesses
 
-A generic multi-tenant platform for configuring and running logical chat agents across messaging platforms.
+Agent Platform is an open source project for building reusable AI assistants that can serve customers and communities across web chat and messaging channels. Its goal is to let a team manage a bot's knowledge, instructions and authorized integrations in one place, rather than maintain separate bots for each platform.
+
+## What we are building
+
+- Configurable assistants for support, appointments and internal workflows.
+- Shared conversation context across supported messaging integrations, with authorized human handoffs.
+- Scheduled tasks and permission-checked external API operations.
+- A self-hostable platform with tenant and bot isolation.
+
+These are product goals. The full agent service and its integrations are still under development. Do not treat the project as a production-ready chatbot service.
+
+[Project specification](docs/spec.md) · [Report an issue](https://github.com/everhush/AgentPlatform/issues) · [Community](https://discord.gg/5HkAwUjNR)
+
 
 This repository contains the initial application scaffold, not an implemented agent service. The [living technical specification](docs/spec.md) is the canonical implementation contract for this repository. Maintain architecture, requirements and acceptance criteria in that file.
 
@@ -26,7 +38,7 @@ The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomi
 
 ## GSoC 2027 prototype submissions
 
-Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/prototype-gsoc-2027/prototype), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit prototypes against the default development branch.
+Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/AgentPlatform/tree/prototype-gsoc-2027/PROTOTYPE), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595626890760263). Do not submit prototypes against the default development branch.
 
 
 ## License
