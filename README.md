@@ -32,9 +32,9 @@ The liveness endpoint is `/api/v1/health`. It checks only HTTP liveness. The sep
 
 Deployment definitions are Kubernetes YAML under `infra/`: namespace and service account, CloudNativePG PostgreSQL cluster, and API Deployment/ClusterIP Service. Like VM Interface, the project builds an OCI image using Buildah without a Dockerfile, Docker Compose, Docker daemon or existing image store. K3s imports the image into containerd. A managed cluster uses a digest-pinned registry image and operator-specified storage class.
 
-Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable local/CI and managed evaluation procedures. The private service is not exposed publicly. The starter validates real database connectivity but does not define application tables yet.
+Read [Kubernetes deployment](docs/managed-kubernetes.md) for the disposable local/CI and managed evaluation procedures. The private service is not exposed publicly. The application validates database connectivity separately from HTTP liveness and uses a scoped persistence schema.
 
-The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomize configuration, Traefik Gateway API, CloudNativePG Barman backups and Velero. The disposable Kubernetes workflow exercises reconciliation, database persistence and restoration of PostgreSQL and a Kubernetes Secret. See [foundation configuration](docs/foundation.md). Better Auth, Vercel EVE, Chat SDK adapters, application persistence and authorization remain implementation work.
+The scaffold includes locally bundled DaisyUI component CSS, Argo CD and Kustomize configuration, Traefik Gateway API, CloudNativePG Barman backups and Velero. The disposable Kubernetes workflow exercises reconciliation, database persistence and restoration of PostgreSQL and a Kubernetes Secret. See [foundation configuration](docs/foundation.md). See the implementation status for the authenticated management and persistence increments. Main-application EVE and Chat SDK integration and live provider qualification remain work.
 
 ## GSoC 2027 prototype submissions
 
