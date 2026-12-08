@@ -1,0 +1,15 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: agent-db
+  namespace: agent-platform
+  annotations:
+    container.apparmor.security.beta.kubernetes.io/initdb: unconfined
+    container.apparmor.security.beta.kubernetes.io/bootstrap-controller: unconfined
+spec:
+  # Keep the manifest aligned with the previously observed live 18.4 image.
+  # Upgrade only after verified backup and compatibility checks.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+  instances: 1
+  storage:
+    size: 2Gi
