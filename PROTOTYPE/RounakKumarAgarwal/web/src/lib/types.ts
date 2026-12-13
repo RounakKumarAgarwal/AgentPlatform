@@ -13,6 +13,7 @@ export interface Bot {
   attachmentsEnabled: boolean;
   voiceInputEnabled: boolean;
   internetAccess: boolean;
+  archivedAt: string | null;
 }
 
 export interface TenantView {

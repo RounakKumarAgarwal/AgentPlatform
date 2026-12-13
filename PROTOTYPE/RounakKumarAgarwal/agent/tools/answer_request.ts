@@ -1,6 +1,7 @@
 // Team side only: deliver a team member's answer to the person who asked. The answer goes
 // back through EVE into the asker's own conversation (ctx.to), where the agent relays it,
 // saves it per the bot's instructions and resolves the request.
+import { fireEvent } from "../lib/scheduler.js";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import channel from "../channels/chat.js";
@@ -39,6 +40,7 @@ export default defineTool({
       `[${first ? "Provider response" : "Additional provider note"} for pending request ${interaction.id}]\nOriginal request: ${interaction.summary}\nResponse from the team: ${input.answer}`,
       { auth: askerAuth, idempotencyKey: `answer:${interaction.id}:${ctx.callId}` },
     );
+    await fireEvent(scope, "request_answered", interaction.id).catch((e) => console.error("event schedules", e));
     return { delivered: true, to: requester.displayName ?? "the person who asked" };
   },
 });

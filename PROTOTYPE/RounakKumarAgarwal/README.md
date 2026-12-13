@@ -25,6 +25,8 @@ People ask in DMs, channels or threads. The bot answers from what the provider's
 - Built-in **Chat view** per bot through `@chat-adapter/web` on the same `chatSdkChannel`: streamed replies, saved history per user, refresh for answers that arrive later, read-aloud with the browser's own voice, phone and desktop layouts.
 - Platform administration: tenants and capability grants (revoking a grant switches the feature off on every bot), and a **Users** page with search, tenant and role filters, pagination, counts and **Copy visible emails**.
 - Provider-owned platform identities (Channels tab): a provider connects its own WhatsApp Business number or Discord bot. Credentials are checked with Meta's or Discord's API first, stored encrypted and never shown again; they can be rotated (same identity), replaced (a new identity, history kept, old conversations not moved), revoked and reactivated. One adapter serves every WhatsApp number with that number's own token, app secret and webhook link, so changes apply without a restart.
+- **Scheduler** (bot → **Schedules**, owners/admins manage, members view): one-time, calendar (daily/weekly/monthly/yearly at a local time, any IANA timezone, DST-safe), interval, and event schedules ("when a question is handed to the team / answered"). Each run asks the bot's own EVE agent to do the stored task in one of its linked channels and posts the reply there. Schedules and every run are stored in PostgreSQL; EVE's minute schedule (`agent/schedules/dispatcher.ts`) drives a durable dispatcher with duplicate prevention, missed-run policy after downtime, overlap skipping, bounded retries, lease recovery after restarts, per-tenant fairness and run-time rechecks (paused, archived bot, unlinked channel). Per-bot and deployment-wide limits (`CHATBOT_MAX_ACTIVE_SCHEDULES`, `CHATBOT_MAX_TOTAL_ACTIVE_SCHEDULES`, `CHATBOT_MIN_SCHEDULE_INTERVAL_SECONDS`) are checked atomically; tenant overrides only with the platform admin's grant.
+- Tenant and bot hygiene: a person can't register two tenants with the same name, and a tenant can't have two bots with the same name. A bot can be **archived** (Settings → Archive bot, owners/admins): it stops answering on every platform and leaves the bot list, keeping all its settings, context, connections and history; **Restore bot** brings it back.
 - Per-bot AI provider: a bot can use its own OpenAI-compatible endpoint, model and encrypted API key, tested before it is saved; it replaces the shared `CHATBOT_AI_CONFIG` for that bot, never falls back silently, and removing it restores the shared one.
 
 **WhatsApp status (verified 6 Dec 2026)**
@@ -34,7 +36,7 @@ People ask in DMs, channels or threads. The bot answers from what the provider's
 
 **Not yet implemented** (honest status)
 - WhatsApp outbound delivery on a verified business account (see above); a stable public HTTPS deployment (VPS) instead of the temporary tunnel.
-- The trusted API executor that will use vault secrets, scheduler/tasks/outbox, attachments retention, and speech-to-text (voice input needs a server transcription provider; replies can already be read aloud).
+- The trusted API executor that will use vault secrets, platform task workers and outbox, attachments retention, and speech-to-text (voice input needs a server transcription provider; replies can already be read aloud).
 - Several Discord bots per deployment: Discord bots added in the dashboard are verified and stored, but the deployment still listens with its own Discord bot only (Discord delivers messages over one live connection per bot token). WhatsApp numbers added in the dashboard work fully.
 - Buildah image builds (the cluster image is built with the Dockerfile).
 
@@ -90,6 +92,10 @@ Browser  ──/eve/v1/web (later)───────────────�
 | `Dockerfile`, `deploy/` | Kubernetes deployment (see below). |
 | `drizzle/` | Generated SQL migrations. |
 | `tests/isolation.mts` | Checks that private answers and history never leak between conversations, tenants or web chat users. |
+| `agent/lib/scheduler.ts`, `agent/lib/schedule-time.ts` | The durable scheduler (limits, runs, dispatcher) and timezone/DST-safe next-run calculation. |
+| `agent/schedules/dispatcher.ts` | EVE's minute schedule that runs one dispatcher pass. |
+| `tests/scheduler.mts` | Scheduler: DST, limits under concurrency, missed runs, retries, restart recovery, overlap, fencing, run-time rechecks, events, fairness. |
+| `tests/archive.mts` | Duplicate tenant/bot names refused; an archived bot answers nothing and keeps its history; restore. |
 | `tests/connections.mts` | Provider identities: verification, encryption, one identity per bot, per-number credentials (also concurrently), webhook signature/number checks, rotate, replace, revoke, other tenants. |
 | `tests/ai-provider.mts` | Per-bot AI provider: invalid settings refused, key encrypted and never returned, model calls really go to the bot's endpoint, rotation, other tenants, failure without fallback, removal. |
 | `tests/browser/` | Browser checks of the dashboards and Chat view (seeded test accounts, a mock model); writes `docs/browser-evidence/`. |
@@ -108,6 +114,7 @@ Browser  ──/eve/v1/web (later)───────────────�
 | `bot_context` | Context the bot keeps: `shared` (bot-level, only providers can add it) or `conversation` (one conversation only). No per-person memory. |
 | `interactions` | Questions handed to the team: where they came from, where they were posted, status, answer. |
 | `bot_secrets` | The bot's encrypted vault entries and where each may be used. |
+| `schedules`, `schedule_runs` | Schedule definitions and every run (status, attempts, lease, outcome). |
 | `bot_ai_providers` | A bot's own AI endpoint, model and encrypted key; when present it replaces `CHATBOT_AI_CONFIG` for that bot. |
 
 ### Tools the AI can call
@@ -210,7 +217,7 @@ For quick debugging you can run the server on your machine against the cluster's
 1. VPS deployment: K3s on a server with the same manifests, an image registry, and database backups.
 2. Trusted API executor using the vault; several Discord bots per deployment; speech-to-text.
 3. WhatsApp outbound on a verified business account.
-4. Scheduler, tasks and outbox; owner-initiated messages.
+4. Tasks and outbox; owner-initiated messages.
 
 ## Browser checks (local)
 

@@ -3,9 +3,10 @@ import { api } from "../lib/api";
 import { Link } from "../lib/router";
 import { canEdit, type BotView, type Grants } from "../lib/types";
 import { ErrorAlert, Loading, PageHeader, useAction, useLoad } from "../lib/ui";
+import { Schedules } from "./Schedules";
 import { ChatView } from "./ChatView";
 
-const tabs = ["Chat", "Settings", "Channels", "Context", "Secrets", "AI provider", "Requests"] as const;
+const tabs = ["Chat", "Settings", "Channels", "Context", "Schedules", "Secrets", "AI provider", "Requests"] as const;
 const adminTabs: readonly Tab[] = ["Secrets", "AI provider"];
 type Tab = (typeof tabs)[number];
 
@@ -22,6 +23,12 @@ export function BotPage({ botId }: { botId: string }) {
         title={v.bot.name}
         subtitle={<><Link to={`/t/${v.tenant.id}`} className="link">{v.tenant.name}</Link> · you are {v.role}</>}
       />
+      {v.bot.archivedAt && (
+        <div className="alert alert-warning mb-4" data-testid="archived-banner">
+          <span>This bot is archived: it answers nobody on any platform. Its settings, context and history are kept.</span>
+          {canEdit(v.role) && <ArchiveButton botId={botId} archived reload={view.reload} />}
+        </div>
+      )}
       <div role="tablist" className="tabs tabs-box mb-4 w-fit flex-wrap">
         {tabs.filter((t) => !adminTabs.includes(t) || canEdit(v.role)).map((t) => (
           <button key={t} role="tab" className={`tab ${tab === t ? "tab-active" : ""}`} onClick={() => setTab(t)}>{t}</button>
@@ -29,10 +36,20 @@ export function BotPage({ botId }: { botId: string }) {
       </div>
       {tab === "Chat" && <ChatView botId={botId} />}
       {tab === "Settings" && <Settings view={v} reload={view.reload} />}
+      {tab === "Settings" && canEdit(v.role) && !v.bot.archivedAt && (
+        <div className="card bg-base-100 shadow max-w-3xl mt-4">
+          <div className="card-body gap-2">
+            <h3 className="font-semibold">Archive this bot</h3>
+            <p className="text-sm text-base-content/70">It stops answering on every platform and leaves the bot list. Nothing is deleted: settings, context, connections and history stay, and you can restore it from the tenant page.</p>
+            <div><ArchiveButton botId={botId} archived={false} reload={view.reload} /></div>
+          </div>
+        </div>
+      )}
       {tab === "Channels" && <Channels view={v} reload={view.reload} />}
       {tab === "Context" && <Context view={v} reload={view.reload} />}
       {tab === "Secrets" && <Secrets view={v} />}
       {tab === "AI provider" && <AiProvider view={v} />}
+      {tab === "Schedules" && <Schedules view={v} />}
       {tab === "Requests" && <Requests view={v} />}
     </div>
   );
@@ -516,5 +533,26 @@ function ConnectionForm({ botId, editing, onDone, onCancel }: { botId: string; e
         <ErrorAlert error={action.error} />
       </div>
     </form>
+  );
+}
+
+/** Two clicks to archive (no browser dialog); one to restore. */
+function ArchiveButton({ botId, archived, reload }: { botId: string; archived: boolean; reload: () => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false);
+  const action = useAction();
+  const run = async () => {
+    if (!archived && !confirming) return setConfirming(true);
+    if (await action.run(() => api(`/bots/${botId}/archive`, { method: "POST", json: { archived: !archived } }))) {
+      setConfirming(false);
+      await reload();
+    }
+  };
+  return (
+    <>
+      <button type="button" className={`btn btn-sm ${archived ? "btn-primary" : confirming ? "btn-error" : "btn-outline btn-error"}`} disabled={action.busy} onClick={run}>
+        {archived ? "Restore bot" : confirming ? "Click again to archive" : "Archive bot"}
+      </button>
+      <ErrorAlert error={action.error} />
+    </>
   );
 }

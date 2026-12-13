@@ -60,6 +60,10 @@ jobs:
       - run: npm run test:ai-provider
       - run: python3 tests/browser/connections.py # provider-owned identities (#3)
       - run: npm run test:connections
+      - run: python3 tests/browser/archive.py # duplicate names refused, archive/restore a bot
+      - run: npm run test:archive
+      - run: python3 tests/browser/schedules.py # schedules tab; a real one-time run through EVE's minute dispatcher (#21)
+      - run: npm run test:scheduler
       - run: npm run test:isolation # after the browser checks, which create the web connection
       - if: always()
         uses: actions/upload-artifact@v4
@@ -69,4 +73,6 @@ jobs:
             docs/browser-evidence
             docs/evidence/issue-17
             docs/evidence/issue-3
+            docs/evidence/archive
+            docs/evidence/issue-21
             *.log
