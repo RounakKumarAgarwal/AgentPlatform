@@ -1,6 +1,6 @@
 // All database reads and writes. Every function takes the trusted scope and
 // filters by tenant and bot, so no caller can reach another tenant's data.
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, isNull } from "drizzle-orm";
 import { db, schema } from "./db/client.js";
 import { bootstrapSpec } from "./config.js";
 import type { TenantGrants } from "./db/schema.js";
@@ -125,9 +125,11 @@ export async function scopeForAdapter(adapterName: string, threadId?: string): P
   const [row] = await db()
     .select({ tenantId: connections.tenantId, botId: connections.botId, connectionId: connections.id })
     .from(connections)
+    .innerJoin(bots, eq(bots.id, connections.botId))
     .where(and(
       eq(connections.adapterName, adapterName),
       eq(connections.status, "active"),
+      isNull(bots.archivedAt), // an archived bot answers nothing
       ...(number ? [eq(connections.externalIdentity, number)] : []),
     ));
   return row ?? null;
@@ -148,7 +150,7 @@ export async function connectionById(scope: Owner, connectionId: string) {
  */
 export async function webChatScope(botId: string, authUserId: string, isPlatformAdmin: (email: string) => boolean): Promise<BotScope | null> {
   if (!/^[0-9a-f-]{36}$/.test(botId)) return null;
-  const [bot] = await db().select({ id: bots.id, tenantId: bots.tenantId }).from(bots).where(eq(bots.id, botId));
+  const [bot] = await db().select({ id: bots.id, tenantId: bots.tenantId }).from(bots).where(and(eq(bots.id, botId), isNull(bots.archivedAt)));
   const [user] = await db().select({ email: schema.authUsers.email }).from(schema.authUsers).where(eq(schema.authUsers.id, authUserId));
   if (!bot || !user) return null;
   const email = user.email.toLowerCase();
@@ -217,6 +219,16 @@ export async function upsertConversation(scope: BotScope, platform: string, adap
     .values({ ...scope, platform, adapterThreadId, kind })
     .onConflictDoUpdate({ target: [conversations.connectionId, conversations.adapterThreadId], set: { kind } })
     .returning();
+  return row;
+}
+
+/** The conversation for a thread, created if missing; an existing one is left exactly as it is. */
+export async function conversationForThread(scope: BotScope, platform: string, adapterThreadId: string, kindIfNew: TurnScope["kind"]) {
+  await db().insert(conversations).values({ ...scope, platform, adapterThreadId, kind: kindIfNew }).onConflictDoNothing();
+  const [row] = await db()
+    .select()
+    .from(conversations)
+    .where(and(eq(conversations.connectionId, scope.connectionId), eq(conversations.adapterThreadId, adapterThreadId)));
   return row;
 }
 

@@ -1,7 +1,7 @@
 // Database tables (Drizzle). Every row has a tenant id; bot-owned rows also have a bot id.
 // Scope values are always set by our code from the verified connection, never by the AI.
 import { sql } from "drizzle-orm";
-import { boolean, customType, index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -15,6 +15,8 @@ export const tenants = pgTable("tenants", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   grants: jsonb("grants").$type<TenantGrants>().notNull().default({}),
+  // Tenant-wide schedule limits; used only while the platform admin grants scheduleOverrides.
+  scheduleLimits: jsonb("schedule_limits").$type<{ maxActivePerBot?: number; minIntervalSeconds?: number }>().notNull().default({}),
   createdAt: createdAt(),
 });
 
@@ -33,6 +35,8 @@ export const bots = pgTable(
     attachmentsEnabled: boolean("attachments_enabled").notNull().default(false),
     voiceInputEnabled: boolean("voice_input_enabled").notNull().default(false), // used once voice input exists
     internetAccess: boolean("internet_access").notNull().default(false), // used once web tools exist
+    // Archived bots stop answering and leave the bot list; everything they own is kept.
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -284,4 +288,71 @@ export const botAiProviders = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("bot_ai_providers_bot").on(t.botId)],
+);
+
+// ---------- Scheduler (spec §5.1, issue #21) ----------
+
+/** Calendar recurrence, in the schedule's own timezone. */
+export interface CalendarRule {
+  freq: "daily" | "weekly" | "monthly" | "yearly";
+  time: string; // "HH:MM" local time
+  weekdays?: number[]; // weekly: 0 = Sunday … 6 = Saturday
+  dayOfMonth?: number; // monthly/yearly: 1–31 (clamped to the month's last day)
+  month?: number; // yearly: 1–12
+}
+
+// A schedule runs its bot's agent with a stored prompt, posting into one of the bot's linked channels.
+export const schedules = pgTable(
+  "schedules",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    botId: uuid("bot_id").notNull().references(() => bots.id),
+    // Where the run posts. Unlinking the channel leaves it null; runs then fail visibly until it is set again.
+    destinationId: uuid("destination_id").references(() => destinations.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    prompt: text("prompt").notNull(),
+    kind: text("kind").notNull(), // once | calendar | interval | event
+    timezone: text("timezone").notNull().default("UTC"),
+    runAt: timestamp("run_at", { withTimezone: true }), // once
+    calendar: jsonb("calendar").$type<CalendarRule>(), // calendar
+    intervalSeconds: integer("interval_seconds"), // interval
+    anchorAt: timestamp("anchor_at", { withTimezone: true }), // interval: runs at anchor + k × interval
+    eventType: text("event_type"), // event: request_opened | request_answered
+    missedRunPolicy: text("missed_run_policy").notNull().default("run_once"), // run_once | skip
+    status: text("status").notNull().default("active"), // active | paused | deactivated | completed
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("schedules_due").on(t.status, t.nextRunAt), index("schedules_bot").on(t.botId, t.status)],
+);
+
+// One row per occurrence. (schedule, dueAt) is unique, so a due time never runs twice.
+export const scheduleRuns = pgTable(
+  "schedule_runs",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenants.id),
+    botId: uuid("bot_id").notNull().references(() => bots.id),
+    scheduleId: uuid("schedule_id").notNull().references(() => schedules.id),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull(),
+    trigger: text("trigger").notNull().default("time"), // time | missed | event:<type> | manual
+    status: text("status").notNull().default("queued"), // queued | running | succeeded | failed | skipped
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseOwner: text("lease_owner"),
+    leaseUntil: timestamp("lease_until", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    detail: text("detail"), // why it was skipped or failed
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("schedule_runs_once").on(t.scheduleId, t.dueAt),
+    // An event fires a schedule at most once per event id (trigger = "event:<type>:<event id>").
+    uniqueIndex("schedule_runs_event").on(t.scheduleId, t.trigger).where(sql`${t.trigger} like 'event:%'`),
+    index("schedule_runs_pick").on(t.status, t.nextAttemptAt),
+  ],
 );

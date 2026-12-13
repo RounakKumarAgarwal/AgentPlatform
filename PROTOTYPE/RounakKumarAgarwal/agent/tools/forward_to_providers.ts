@@ -1,6 +1,7 @@
 // Hand a question to the provider team (spec §3.4, §5.4). The AI writes the message, following
 // the bot's instructions; the app only adds a short reference so the team's answer can be
 // matched later. The conversation is not blocked; the team answers through answer_request.
+import { fireEvent } from "../lib/scheduler.js";
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { postVia } from "../channels/chat.js";
@@ -52,6 +53,8 @@ export default defineTool({
     try {
       const posted = await postVia(route.adapterName, route.externalId, `${input.message.trim()}\n\nRef: ${ref}`);
       await setProviderPost(interaction.id, route.externalId, posted.id ?? null);
+      // Event schedules of this bot ("when a question is handed to the team") run on the next pass.
+      await fireEvent(scope, "request_opened", interaction.id).catch((e) => console.error("event schedules", e));
     } catch (err) {
       console.error("handoff delivery failed", err);
       await cancelInteraction(interaction.id);

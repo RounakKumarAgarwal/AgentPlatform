@@ -64,6 +64,20 @@
       "when": 1797008424908,
       "tag": "0008_connection_credentials",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797058470192,
+      "tag": "0009_bot_archive",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797073859363,
+      "tag": "0010_scheduler",
+      "breakpoints": true
     }
   ]
 }

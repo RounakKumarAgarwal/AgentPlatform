@@ -8,6 +8,7 @@ import { z } from "zod";
 import { hasRole, roleIn, type Role } from "../../agent/lib/auth.js";
 import * as d from "../../agent/lib/dashboard.js";
 import * as ai from "../../agent/lib/ai-provider.js";
+import * as sched from "../../agent/lib/scheduler.js";
 import * as conn from "../../agent/lib/connection-credentials.js";
 import * as vault from "../../agent/lib/vault.js";
 import type { Env } from "./index.js";
@@ -39,8 +40,8 @@ api.get("/me", (c) => c.json(c.get("viewer")));
 api.post("/tenants", async (c) => {
   const input = await body(c, z.object({ name: z.string().trim().min(2).max(80) }));
   if (input instanceof Response) return input;
-  const tenant = await d.createTenant(input.name, c.get("viewer").email);
-  return c.json(tenant, 201);
+  const result = await d.registerTenant(input.name, c.get("viewer").email);
+  return result.ok ? c.json(result.tenant, 201) : c.json({ error: result.error }, 409);
 });
 
 api.get("/tenants/:tenantId", async (c) => {
@@ -79,7 +80,8 @@ api.post("/tenants/:tenantId/bots", async (c) => {
   if (!hasRole(c.get("viewer"), tenantId, "admin")) return forbidden(c);
   const input = await body(c, z.object({ name: z.string().trim().min(2).max(80), systemInstructions: z.string().max(20000).optional(), timezone: z.string().max(60).optional() }));
   if (input instanceof Response) return input;
-  return c.json(await d.createBot(tenantId, input), 201);
+  const result = await d.addBot(tenantId, input);
+  return result.ok ? c.json(result.bot, 201) : c.json({ error: result.error }, 409);
 });
 
 // ---------- One bot ----------
@@ -126,6 +128,16 @@ api.patch("/bots/:botId", async (c) => {
   const { refused } = await d.editBot(access.tenantId, access.botId, input);
   if (refused.length) return c.json({ error: `Not granted to this tenant: ${refused.join(", ")}` }, 403);
   return c.json({ ok: true });
+});
+
+/** Archive (stops answering everywhere, leaves the bot list) or restore. History is kept either way. */
+api.post("/bots/:botId/archive", async (c) => {
+  const access = await botAccess(c, "admin");
+  if (!access) return forbidden(c);
+  const input = await body(c, z.object({ archived: z.boolean() }));
+  if (input instanceof Response) return input;
+  await d.setBotArchived(access.tenantId, access.botId, input.archived);
+  return c.json({ ok: true, archived: input.archived });
 });
 
 api.post("/bots/:botId/destinations", async (c) => {
@@ -238,6 +250,71 @@ api.delete("/bots/:botId/secrets/:secretId", async (c) => {
   if (!access) return forbidden(c);
   const ok = await vault.removeSecret(access.tenantId, access.botId, c.req.param("secretId"));
   return ok ? c.json({ ok }) : c.json({ error: "Not found" }, 404);
+});
+
+// ---------- Schedules (spec §5.1): members see them, admins manage them ----------
+
+const scheduleInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  prompt: z.string().trim().min(1).max(4000),
+  destinationId: z.string().uuid(),
+  kind: z.enum(["once", "calendar", "interval", "event"]),
+  timezone: z.string().max(60).optional(),
+  localRunAt: z.string().max(16).optional(),
+  calendar: z.object({
+    freq: z.enum(["daily", "weekly", "monthly", "yearly"]),
+    time: z.string().max(5),
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+    dayOfMonth: z.number().int().min(1).max(31).optional(),
+    month: z.number().int().min(1).max(12).optional(),
+  }).optional(),
+  intervalSeconds: z.number().int().positive().max(366 * 86400).optional(),
+  eventType: z.enum(sched.EVENT_TYPES).optional(),
+  missedRunPolicy: z.enum(["run_once", "skip"]).optional(),
+});
+
+api.get("/bots/:botId/schedules", async (c) => {
+  const access = await botAccess(c, "member");
+  if (!access) return forbidden(c);
+  const [schedules, usage] = await Promise.all([sched.listSchedules(access.tenantId, access.botId), sched.scheduleUsage(access.tenantId, access.botId)]);
+  return c.json({ schedules, usage, eventTypes: sched.EVENT_TYPES });
+});
+
+api.post("/bots/:botId/schedules", async (c) => {
+  const access = await botAccess(c, "admin");
+  if (!access) return forbidden(c);
+  const input = await body(c, scheduleInput);
+  if (input instanceof Response) return input;
+  const result = await sched.createSchedule(access.tenantId, access.botId, input, c.get("viewer").email);
+  return result.ok ? c.json(result.schedule, 201) : c.json({ error: result.error }, 400);
+});
+
+api.put("/bots/:botId/schedules/:scheduleId", async (c) => {
+  const access = await botAccess(c, "admin");
+  if (!access) return forbidden(c);
+  const input = await body(c, scheduleInput);
+  if (input instanceof Response) return input;
+  const result = await sched.updateSchedule(access.tenantId, access.botId, c.req.param("scheduleId"), input);
+  return result.ok ? c.json(result) : c.json({ error: result.error }, result.error === "Not found" ? 404 : 400);
+});
+
+api.post("/bots/:botId/schedules/:scheduleId/status", async (c) => {
+  const access = await botAccess(c, "admin");
+  if (!access) return forbidden(c);
+  const input = await body(c, z.object({ status: z.enum(["active", "paused", "deactivated"]) }));
+  if (input instanceof Response) return input;
+  const result = await sched.setScheduleStatus(access.tenantId, access.botId, c.req.param("scheduleId"), input.status);
+  return result.ok ? c.json(result) : c.json({ error: result.error }, result.error === "Not found" ? 404 : 400);
+});
+
+/** Tenant-wide schedule limits, only when the platform admin granted schedule overrides. */
+api.put("/tenants/:tenantId/schedule-limits", async (c) => {
+  const tenantId = c.req.param("tenantId");
+  if (!hasRole(c.get("viewer"), tenantId, "admin")) return forbidden(c);
+  const input = await body(c, z.object({ maxActivePerBot: z.number().int().min(0).max(100000).nullable(), minIntervalSeconds: z.number().int().min(0).max(366 * 86400).nullable() }));
+  if (input instanceof Response) return input;
+  const result = await sched.setTenantScheduleLimits(tenantId, input);
+  return result.ok ? c.json(result) : c.json({ error: result.error }, 403);
 });
 
 // ---------- Per-bot AI provider (admins; the API key is write-only) ----------
