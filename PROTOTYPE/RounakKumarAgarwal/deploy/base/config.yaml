@@ -1,4 +1,4 @@
-# Non-secret defaults. Per-environment values (bot setup, Discord app id, CHATBOT_CONTEXT)
+# Non-secret defaults. Per-environment values (CHATBOT_CONTEXT, sign-in, admin emails)
 # come from the agent-platform-env ConfigMap; secrets from agent-platform-secrets.
 # Both are created from .env by scripts/k8s-up.sh and are never stored in Git, as is
 # agent-platform-generated (random keys such as BETTER_AUTH_SECRET, created once).

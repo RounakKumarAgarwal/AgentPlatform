@@ -37,48 +37,6 @@ export function databaseUrl(): string {
   return v;
 }
 
-/**
- * `npm run setup` creates a first tenant and bot plus a connection for each configured
- * adapter, from these BOOTSTRAP_* values. More tenants and bots are made in the dashboard. Bot settings are only seeded
- * on first creation; after that, the database is the source of truth.
- */
-export function bootstrapSpec() {
-  const list = (v?: string) => (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  const flag = (v: string | undefined, fallback: boolean) => (v === undefined || v === "" ? fallback : v === "true");
-  return {
-    tenantSlug: process.env.BOOTSTRAP_TENANT_SLUG ?? "default",
-    tenantName: process.env.BOOTSTRAP_TENANT_NAME ?? "Default tenant",
-    botSlug: process.env.BOOTSTRAP_BOT_SLUG ?? "front-desk",
-    botName: process.env.BOOTSTRAP_BOT_NAME ?? "Front Desk",
-    botTimezone: process.env.BOOTSTRAP_BOT_TIMEZONE ?? "UTC",
-    botSystemInstructions: process.env.BOOTSTRAP_BOT_SYSTEM_INSTRUCTIONS || null,
-    botRequireMention: flag(process.env.BOOTSTRAP_BOT_REQUIRE_MENTION, true),
-    // One connection per adapter that has credentials: [adapter name, its platform identity].
-    connections: adapterIdentities(),
-    // Where handoffs go: Chat SDK channel ids, e.g. discord:<server>:<channel> or whatsapp:<number id>:<staff number>.
-    providerDestinations: list(process.env.BOOTSTRAP_PROVIDER_DESTINATIONS).map(checkChannelId),
-    // Emails made owners of the tenant (they sign in with Google).
-    ownerEmails: list(process.env.BOOTSTRAP_TENANT_OWNER_EMAILS).map((e) => e.toLowerCase()),
-  };
-}
-
-/** The adapters this deployment has credentials for, with the identity each connects as. */
-export function adapterIdentities(): { adapterName: string; externalIdentity: string; credentialRef: string }[] {
-  const out = [];
-  if (process.env.DISCORD_APPLICATION_ID)
-    out.push({ adapterName: "discord", externalIdentity: process.env.DISCORD_APPLICATION_ID, credentialRef: "env:DISCORD_BOT_TOKEN" });
-  if (process.env.WHATSAPP_PHONE_NUMBER_ID)
-    out.push({ adapterName: "whatsapp", externalIdentity: process.env.WHATSAPP_PHONE_NUMBER_ID, credentialRef: "env:WHATSAPP_ACCESS_TOKEN" });
-  return out;
-}
-
-function checkChannelId(value: string): string {
-  if (!/^[a-z]+:[^:\s]+/.test(value)) {
-    throw new Error(`BOOTSTRAP_PROVIDER_DESTINATIONS entry "${value}" is not a Chat SDK channel id (adapter:...)`);
-  }
-  return value;
-}
-
 /** The address people open in the browser, e.g. http://localhost:8080. */
 export function publicUrl(): string {
   return (process.env.PUBLIC_URL || "http://localhost:8080").replace(/\/$/, "");

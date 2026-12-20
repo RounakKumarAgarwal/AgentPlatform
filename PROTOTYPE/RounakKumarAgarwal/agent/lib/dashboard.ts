@@ -3,6 +3,7 @@
 import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import { db, schema } from "./db/client.js";
 import type { TenantGrants } from "./db/schema.js";
+import { splitDiscordId } from "./discord-apps.js";
 
 const { tenants, bots, connections, destinations, conversations, messages, botContext, interactions, tenantMembers, authUsers } = schema;
 
@@ -145,6 +146,7 @@ export async function listConnections(tenantId: string, botId: string) {
       id: connections.id, platform: connections.platform, externalIdentity: connections.externalIdentity, status: connections.status, createdAt: connections.createdAt,
       displayName: connections.displayName, verifiedAt: connections.verifiedAt, credentialRef: connections.credentialRef,
       webhookVerifyToken: connections.webhookVerifyToken, replacedById: connections.replacedById,
+      hasCredentials: sql<boolean>`${connections.credentialsCiphertext} is not null`,
     })
     .from(connections)
     .where(and(eq(connections.tenantId, tenantId), eq(connections.botId, botId)))
@@ -174,21 +176,24 @@ export async function listDestinations(tenantId: string, botId: string) {
  * Links a channel to the bot. The channel id is a Chat SDK channel id ("discord:<server>:<channel>",
  * "whatsapp:<number id>:<staff number>"); it must belong to one of this bot's connections.
  */
-export async function addDestination(tenantId: string, botId: string, input: { externalId: string; role: "provider" | "member"; label?: string | null }) {
-  const [adapter, first] = input.externalId.split(":");
+export async function addDestination(tenantId: string, botId: string, input: { externalId: string; role: "provider" | "member"; label?: string | null; connectionId?: string }) {
+  const externalId = splitDiscordId(input.externalId).plain; // stored as Discord shows it
+  const [adapter, first] = externalId.split(":");
   // WhatsApp channel ids name the business number; it must be one of this bot's active numbers.
   const number = adapter === "whatsapp" ? first : null;
-  const [conn] = await db()
+  const conns = await db()
     .select({ id: connections.id })
     .from(connections)
     .where(and(
       eq(connections.tenantId, tenantId), eq(connections.botId, botId), eq(connections.adapterName, adapter), eq(connections.status, "active"),
       ...(number ? [eq(connections.externalIdentity, number)] : []),
+      ...(input.connectionId ? [eq(connections.id, input.connectionId)] : []),
     ));
-  if (!conn) return { ok: false as const, error: number ? `WhatsApp number ${number} is not an active connection of this bot.` : `This bot has no active ${adapter} connection.` };
+  if (conns.length === 0) return { ok: false as const, error: number ? `WhatsApp number ${number} is not an active connection of this bot.` : `This bot has no active ${adapter} connection.` };
+  if (conns.length > 1) return { ok: false as const, error: `This bot has more than one active ${adapter} connection: choose which one this channel belongs to.` };
   await db()
     .insert(destinations)
-    .values({ tenantId, botId, connectionId: conn.id, externalId: input.externalId, role: input.role, label: input.label || null })
+    .values({ tenantId, botId, connectionId: conns[0].id, externalId, role: input.role, label: input.label || null })
     .onConflictDoUpdate({ target: [destinations.connectionId, destinations.externalId], set: { role: input.role, label: input.label || null } });
   return { ok: true as const };
 }

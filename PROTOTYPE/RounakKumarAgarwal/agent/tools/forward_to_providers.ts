@@ -51,7 +51,7 @@ export default defineTool({
     const ref = `#${interaction.id.slice(0, 6).toUpperCase()}`;
 
     try {
-      const posted = await postVia(route.adapterName, route.externalId, `${input.message.trim()}\n\nRef: ${ref}`);
+      const posted = await postVia(route.adapterName, route.threadId, `${input.message.trim()}\n\nRef: ${ref}`);
       await setProviderPost(interaction.id, route.externalId, posted.id ?? null);
       // Event schedules of this bot ("when a question is handed to the team") run on the next pass.
       await fireEvent(scope, "request_opened", interaction.id).catch((e) => console.error("event schedules", e));

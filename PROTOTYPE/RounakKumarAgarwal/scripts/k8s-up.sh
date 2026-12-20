@@ -15,6 +15,7 @@ CTX="k3d-$CLUSTER"
 OVERLAY=local
 ARGOCD_VERSION=v3.6.2
 K3D_VERSION=v5.9.0
+API_PORT="${K8S_API_PORT:-6550}" # Kubernetes API on this machine (kubectl)
 KUBECTL_VERSION=v1.34.0
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
@@ -83,13 +84,20 @@ if k3d cluster list "$CLUSTER" >/dev/null 2>&1; then
 else
   # Traefik (ingress) is off until the web app needs it.
   # k3s's bundled Traefik is off: Argo CD installs Traefik from Git instead.
-  k3d cluster create "$CLUSTER" --servers 1 --agents 0 --k3s-arg "--disable=traefik@server:0" -p "8080:80@loadbalancer" --wait
+  k3d cluster create "$CLUSTER" --servers 1 --agents 0 --k3s-arg "--disable=traefik@server:0" -p "8080:80@loadbalancer" --api-port "127.0.0.1:$API_PORT" --wait
 fi
 # The web app is served at http://localhost:8080 (added to clusters created before it existed).
 if ! docker port "k3d-$CLUSTER-serverlb" 2>/dev/null | grep -q ':8080$'; then
   k3d cluster edit "$CLUSTER" --port-add "8080:80@loadbalancer"
 fi
 k3d kubeconfig merge "$CLUSTER" --kubeconfig-merge-default --kubeconfig-switch-context >/dev/null
+# The Kubernetes API port. Windows can reserve a random high port after a restart, and then
+# Docker can't publish it: kubectl is locked out until Windows releases it.
+if ! docker port "k3d-$CLUSTER-serverlb" 2>/dev/null | grep -q '^6443/tcp'; then
+  echo "The cluster's API port is not published; Windows has probably reserved it." >&2
+  echo "In PowerShell as administrator: net stop winnat; net start winnat   then run this again." >&2
+  exit 1
+fi
 k get nodes
 
 # ---------- image ----------
@@ -194,12 +202,12 @@ cat <<EOF
 
 The platform is running in the local cluster.
   Web app:    http://localhost:8080
-  WhatsApp:   needs a public HTTPS address for Meta's webhook (VPS deployment), at /eve/v1/whatsapp
+  First run:  sign in, register a tenant, create a bot, then connect your own Discord app or
+              WhatsApp number under the bot's Channels tab (the platform ships no accounts).
+  WhatsApp:   Meta's webhook needs a public HTTPS address (cloud deployment); the Channels tab shows it
   Logs:       kubectl logs -n agent-platform deploy/agent-platform -f
               kubectl logs -n agent-platform deploy/web -f
               kubectl logs -n agent-platform deploy/discord-gateway -f
-  Settings:   kubectl exec -n agent-platform deploy/agent-platform -- npm run bot:settings
-              (add: -- requireMention=false  to change one)
   Argo CD UI: kubectl port-forward -n argocd svc/argocd-server 8443:443  -> https://localhost:8443
               user admin, password: kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d
   Stop:       npm run k8s:down   (data is kept; npm run k8s:up starts it again)

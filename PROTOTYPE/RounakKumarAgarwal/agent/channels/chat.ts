@@ -9,12 +9,15 @@ import { createWhatsAppAdapter } from "@chat-adapter/whatsapp";
 import { chatSdkChannel, messageContentOf } from "eve/channels/chat-sdk";
 import { webChatUser } from "../lib/auth.js";
 import { handleIncoming, type IncomingDeps } from "../lib/gateway.js";
+import { serveManyApps } from "../lib/discord-apps.js";
 import { serveManyNumbers } from "../lib/whatsapp-numbers.js";
 
-// eve also loads this file at build time, when no secrets exist. Missing values become
-// placeholders so the build passes; an adapter without real credentials has no connection
-// in the database, so its events are ignored. Random placeholders can't be guessed.
-const env = (name: string, fallback: string = randomUUID()): string => process.env[name] || fallback;
+// The platform ships no messaging account or credentials (spec §2.1). Each tenant connects its
+// own Discord app or WhatsApp number in the dashboard, and every call runs with that connection's
+// stored credentials (discord-apps.ts, whatsapp-numbers.ts). The adapters are created with
+// unusable placeholders only because their constructors require values; random ones can't be guessed.
+const placeholder = () => randomUUID();
+const botName = "Assistant"; // each bot's own name comes from its settings
 
 /**
  * The Web adapter writes into the browser's open request. EVE runs turns in its own worker,
@@ -42,25 +45,17 @@ async function outsideRequest<T>(threadId: string, post: () => Promise<T>): Prom
 }
 
 const adapters = {
-  discord: createDiscordAdapter({
-    botToken: env("DISCORD_BOT_TOKEN"),
-    applicationId: env("DISCORD_APPLICATION_ID", "unconfigured"),
-    publicKey: env("DISCORD_PUBLIC_KEY", "0".repeat(64)),
-  }),
-  // The deployment's number from WHATSAPP_*, plus every number providers add in the dashboard.
+  // Every Discord app tenants connect, each with its own bot token.
+  discord: serveManyApps(
+    createDiscordAdapter({ botToken: placeholder(), applicationId: "unconfigured", publicKey: "0".repeat(64), userName: botName }),
+  ),
+  // Every WhatsApp number tenants connect, each with its own access token and app secret.
   whatsapp: serveManyNumbers(
-    createWhatsAppAdapter({
-      accessToken: env("WHATSAPP_ACCESS_TOKEN"),
-      appSecret: env("WHATSAPP_APP_SECRET"),
-      phoneNumberId: env("WHATSAPP_PHONE_NUMBER_ID", "unconfigured"),
-      verifyToken: env("WHATSAPP_VERIFY_TOKEN"),
-      userName: process.env.BOOTSTRAP_BOT_NAME ?? "Front Desk",
-    }),
-    process.env.WHATSAPP_PHONE_NUMBER_ID || "unconfigured",
+    createWhatsAppAdapter({ accessToken: placeholder(), appSecret: placeholder(), phoneNumberId: "unconfigured", verifyToken: placeholder(), userName: botName }),
   ),
   // The dashboard's Chat view. Signed-in users only; the gateway checks their tenant.
   web: new DashboardWebAdapter({
-    userName: process.env.BOOTSTRAP_BOT_NAME ?? "Front Desk",
+    userName: botName,
     getUser: webChatUser,
     // Our own messages table is the canonical history, so Chat SDK needn't keep a copy.
     persistMessageHistory: false,
@@ -68,7 +63,7 @@ const adapters = {
 };
 
 export const { bot, channel, send } = chatSdkChannel({
-  userName: process.env.BOOTSTRAP_BOT_NAME ?? "Front Desk",
+  userName: botName,
   adapters,
   // Chat SDK's own small state (locks, dedup) also lives in PostgreSQL. It connects lazily.
   state: createPostgresState({ url: process.env.DATABASE_URL || "postgres://build-placeholder/none" }),

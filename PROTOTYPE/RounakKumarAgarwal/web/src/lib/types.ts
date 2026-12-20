@@ -45,6 +45,7 @@ export interface BotView {
     credentialRef: string;
     webhookVerifyToken: string | null;
     replacedById: string | null;
+    hasCredentials: boolean;
   }[];
   destinations: { id: string; externalId: string; role: string; label: string | null; platform: string }[];
   sharedContext: { id: string; content: string; validUntil: string | null; createdAt: string }[];
