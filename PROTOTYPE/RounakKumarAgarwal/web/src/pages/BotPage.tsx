@@ -115,10 +115,14 @@ function Channels({ view, reload }: { view: BotView; reload: () => Promise<void>
   const [externalId, setExternalId] = useState("");
   const [role, setRole] = useState<"provider" | "member">("provider");
   const [label, setLabel] = useState("");
+  const [connectionId, setConnectionId] = useState("");
+  // Only asked when the bot has more than one active identity on the channel's platform.
+  const candidates = view.connections.filter((c) => c.status === "active" && c.platform !== "web" && externalId.trim().startsWith(`${c.platform}:`));
   const action = useAction();
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await action.run(() => api(`/bots/${view.bot.id}/destinations`, { method: "POST", json: { externalId: externalId.trim(), role, label: label || undefined } }))) {
+    const chosen = candidates.length > 1 ? connectionId || undefined : undefined;
+    if (await action.run(() => api(`/bots/${view.bot.id}/destinations`, { method: "POST", json: { externalId: externalId.trim(), role, label: label || undefined, connectionId: chosen } }))) {
       setExternalId("");
       setLabel("");
       await reload();
@@ -154,7 +158,7 @@ function Channels({ view, reload }: { view: BotView; reload: () => Promise<void>
                     )}
                   </td>
                   <td className="text-xs">
-                    {c.credentialRef.startsWith("env:") ? "deployment environment" : c.platform === "web" ? "dashboard sign-in" : c.status === "active" ? "encrypted, write-only" : "deleted"}
+                    {c.platform === "web" ? "dashboard sign-in" : c.hasCredentials ? "encrypted, write-only" : <span className="text-warning">none stored: use Rotate to add them</span>}
                     {c.verifiedAt && <div className="text-base-content/60">checked {new Date(c.verifiedAt).toLocaleString()}</div>}
                   </td>
                   <td><span className={`badge ${c.status === "active" ? "badge-success" : "badge-ghost"}`}>{c.status}</span></td>
@@ -212,6 +216,12 @@ function Channels({ view, reload }: { view: BotView; reload: () => Promise<void>
           <form onSubmit={add} className="flex flex-wrap gap-2">
             <input className="input input-bordered flex-1 min-w-64 font-mono text-sm" placeholder="discord:<server id>:<channel id>" aria-label="Channel id" value={externalId} onChange={(e) => setExternalId(e.target.value)} required />
             <input className="input input-bordered w-40" placeholder="Label" aria-label="Label" value={label} onChange={(e) => setLabel(e.target.value)} />
+            {candidates.length > 1 && (
+              <select className="select select-bordered" aria-label="Connection" value={connectionId} onChange={(e) => setConnectionId(e.target.value)} required>
+                <option value="">Which {candidates[0].platform} identity?</option>
+                {candidates.map((c) => <option key={c.id} value={c.id}>{c.displayName ?? c.externalIdentity}</option>)}
+              </select>
+            )}
             <select className="select select-bordered" aria-label="Channel role" value={role} onChange={(e) => setRole(e.target.value as "provider" | "member")}>
               <option value="provider">provider (team)</option>
               <option value="member">member</option>
@@ -522,7 +532,7 @@ function ConnectionForm({ botId, editing, onDone, onCancel }: { botId: string; e
               <span className="label-text mb-1">Bot token (Discord Developer Portal → Bot)</span>
               <input type="password" autoComplete="off" className="input input-bordered font-mono text-sm" value={botToken} onChange={(e) => setBotToken(e.target.value)} required />
             </label>
-            <p className="text-xs text-base-content/60">Discord bots added here are verified and stored; this deployment still listens with its own Discord bot only (more Discord bots per deployment: next step).</p>
+            <p className="text-xs text-base-content/60">Enable the Message Content intent and invite the bot to your server first. Once Discord confirms the token, the bot starts listening within 30 seconds.</p>
           </>
         )}
         <div className="flex gap-2">

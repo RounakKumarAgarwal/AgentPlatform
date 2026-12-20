@@ -7,7 +7,10 @@ let lastRequest = null;
 // Stand-ins for Meta's Graph API (/wa) and Discord's API (/discord) used by the connection tests:
 // each token belongs to exactly one identity, as on the real platforms.
 const WA_TOKENS = { "wa-token-a": "1110001", "wa-token-a2": "1110001", "wa-token-b": "2220002", "wa-token-c": "3330003" };
-const DISCORD_TOKENS = { "discord-token-one-0123456789": { id: "900001", name: "Test Bot One" }, "discord-token-two-0123456789": { id: "900002", name: "Test Bot Two" } };
+const DISCORD_TOKENS = {
+  "discord-token-one-0123456789": { id: "900001", name: "Test Bot One", verify_key: "a".repeat(64) },
+  "discord-token-two-0123456789": { id: "900002", name: "Test Bot Two", verify_key: "b".repeat(64) },
+};
 const sent = [];
 const json = (res, status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 function platforms(req, res, body) {
@@ -26,6 +29,14 @@ function platforms(req, res, body) {
   if (url.pathname === "/discord/api/applications/@me") {
     const app = DISCORD_TOKENS[auth.replace(/^Bot /, "")];
     return (app ? json(res, 200, app) : json(res, 401, { message: "401: Unauthorized" })), true;
+  }
+  m = url.pathname.match(/^\/discord\/api\/channels\/(\d+)\/messages$/);
+  if (m && req.method === "POST") {
+    const app = DISCORD_TOKENS[auth.replace(/^Bot /, "")];
+    if (!app) return json(res, 401, { message: "401: Unauthorized" }), true;
+    const msg = JSON.parse(body || "{}");
+    sent.push({ discordChannel: m[1], auth, body: msg });
+    return json(res, 200, { id: `msg${sent.length}`, channel_id: m[1], content: msg.content ?? "", author: { id: app.id, username: app.name, bot: true }, timestamp: new Date().toISOString() }), true;
   }
   return false;
 }

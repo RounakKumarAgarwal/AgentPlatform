@@ -143,7 +143,7 @@ api.post("/bots/:botId/archive", async (c) => {
 api.post("/bots/:botId/destinations", async (c) => {
   const access = await botAccess(c, "admin");
   if (!access) return forbidden(c);
-  const input = await body(c, z.object({ externalId: z.string().trim().regex(/^[a-z]+:[^:\s]+(:[^\s]+)?$/, "Use a Chat SDK channel id, e.g. discord:<server>:<channel>"), role: z.enum(["provider", "member"]), label: z.string().max(80).optional() }));
+  const input = await body(c, z.object({ externalId: z.string().trim().regex(/^[a-z]+:[^:\s]+(:[^\s]+)?$/, "Use a Chat SDK channel id, e.g. discord:<server>:<channel>"), role: z.enum(["provider", "member"]), label: z.string().max(80).optional(), connectionId: z.string().uuid().optional() }));
   if (input instanceof Response) return input;
   const result = await d.addDestination(access.tenantId, access.botId, input);
   return result.ok ? c.json(result) : c.json({ error: result.error }, 400);

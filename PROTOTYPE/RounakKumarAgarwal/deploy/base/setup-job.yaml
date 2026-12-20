@@ -1,5 +1,5 @@
-# Runs on every sync, before the workloads start: database migrations, tenant/bot setup,
-# EVE session tables. Safe to repeat.
+# Runs on every sync, before the workloads start: database migrations and EVE session tables.
+# Creates no tenants, bots or accounts. Safe to repeat.
 apiVersion: batch/v1
 kind: Job
 metadata:

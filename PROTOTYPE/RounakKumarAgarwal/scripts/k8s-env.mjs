@@ -15,18 +15,23 @@ if (mode === "get") {
 
 // Set inside the cluster instead (database from CloudNativePG, in-cluster URLs) or only used by the script.
 const skip = (k) => k === "DATABASE_URL" || k === "EVE_DISCORD_WEBHOOK_URL" || k.startsWith("GITOPS_");
+// The platform ships no messaging credentials: tenants connect their own Discord apps and WhatsApp
+// numbers in the dashboard. Old .env files may still have these; they never reach the cluster.
+const messagingCredential = (k) => /^(DISCORD_(BOT_TOKEN|APPLICATION_ID|PUBLIC_KEY)|WHATSAPP_(PHONE_NUMBER_ID|ACCESS_TOKEN|APP_SECRET|VERIFY_TOKEN))$/.test(k) || k.startsWith("BOOTSTRAP_");
 const secret = (k) => k === "CHATBOT_AI_CONFIG" || /TOKEN|SECRET|PASSWORD|API_KEY|VAULT_KEY|PRIVATE/.test(k);
 
 const config = {};
 const secrets = {};
 for (const [k, v] of Object.entries(env)) {
   if (skip(k)) continue;
+  if (messagingCredential(k)) {
+    if (v) console.error(`Ignoring ${k} from .env: tenants add their own accounts in the dashboard`);
+    continue;
+  }
   (secret(k) ? secrets : config)[k] = v;
 }
-for (const required of ["DISCORD_BOT_TOKEN", "CHATBOT_AI_CONFIG"]) {
-  if (!secrets[required]) throw new Error(`${required} is missing from .env`);
-}
-for (const required of ["DISCORD_APPLICATION_ID", "CHATBOT_CONTEXT"]) {
+if (!secrets.CHATBOT_AI_CONFIG) throw new Error("CHATBOT_AI_CONFIG is missing from .env");
+for (const required of ["CHATBOT_CONTEXT"]) {
   if (config[required] === undefined) throw new Error(`${required} is missing from .env`);
 }
 

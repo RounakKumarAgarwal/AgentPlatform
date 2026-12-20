@@ -18,9 +18,10 @@ export type ConnectionInput =
   | { platform: "whatsapp"; phoneNumberId: string; accessToken: string; appSecret?: string }
   | { platform: "discord"; botToken: string };
 
-type StoredCredentials = { accessToken: string; appSecret: string } | { botToken: string };
+type StoredCredentials = { accessToken: string; appSecret: string } | { botToken: string; publicKey?: string };
 
-type Verified = { ok: true; externalIdentity: string; displayName: string } | { ok: false; error: string };
+// publicKey: the Discord app's interactions key, as Discord reports it.
+type Verified = { ok: true; externalIdentity: string; displayName: string; publicKey?: string } | { ok: false; error: string };
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 const graphApi = () => `${process.env.WHATSAPP_API_URL || "https://graph.facebook.com"}/v25.0`;
@@ -53,11 +54,12 @@ export async function verifyWithPlatform(input: ConnectionInput): Promise<Verifi
   if (status === 0) return { ok: false, error: "Could not reach Discord's API" };
   if (status === 401 || status === 403) return { ok: false, error: `Discord refused this bot token (HTTP ${status})` };
   if (status !== 200 || typeof json?.id !== "string") return { ok: false, error: `Discord did not confirm this bot (HTTP ${status})` };
-  return { ok: true, externalIdentity: json.id, displayName: String(json.name ?? json.id) };
+  const publicKey = typeof json.verify_key === "string" ? json.verify_key : undefined;
+  return { ok: true, externalIdentity: json.id, displayName: String(json.name ?? json.id), publicKey };
 }
 
-function credentialsOf(input: ConnectionInput, previous: StoredCredentials | null): Result<{ creds: StoredCredentials }> {
-  if (input.platform === "discord") return { ok: true, creds: { botToken: input.botToken } };
+function credentialsOf(input: ConnectionInput, previous: StoredCredentials | null, publicKey?: string): Result<{ creds: StoredCredentials }> {
+  if (input.platform === "discord") return { ok: true, creds: { botToken: input.botToken, ...(publicKey ? { publicKey } : {}) } };
   const appSecret = input.appSecret?.trim() || (previous && "appSecret" in previous ? previous.appSecret : "");
   if (!appSecret) return { ok: false, error: "The app secret is needed to check that webhooks really come from Meta" };
   return { ok: true, creds: { accessToken: input.accessToken, appSecret } };
@@ -94,7 +96,7 @@ export async function addConnection(tenantId: string, botId: string, input: Conn
           : "This identity is already connected to another bot",
     };
   }
-  const creds = credentialsOf(input, null);
+  const creds = credentialsOf(input, null, verified.publicKey);
   if (!creds.ok) return creds;
   const [row] = await db()
     .insert(connections)
@@ -124,7 +126,7 @@ export async function rotateConnection(tenantId: string, botId: string, connecti
   if (verified.externalIdentity !== conn.externalIdentity) {
     return { ok: false, error: "These credentials belong to a different identity: use Replace to switch identities" };
   }
-  const creds = credentialsOf(input, storedCredentials(conn.credentialsCiphertext));
+  const creds = credentialsOf(input, storedCredentials(conn.credentialsCiphertext), verified.publicKey);
   if (!creds.ok) return creds;
   await db()
     .update(connections)
@@ -168,6 +170,9 @@ export async function removeCredentials(tenantId: string, botId: string, connect
 }
 
 // ---------- Runtime (server only) ----------
+// Only credentials a tenant stored for a connection are ever used. A connection without them,
+// or one that was revoked or replaced, comes back with active=false so callers refuse it; there
+// is no deployment-wide credential to fall back to.
 
 export interface WhatsAppRuntimeCredentials {
   connectionId: string;
@@ -178,26 +183,64 @@ export interface WhatsAppRuntimeCredentials {
   active: boolean;
 }
 
-/**
- * null: the number uses the deployment's environment credentials. A revoked or replaced number
- * comes back with active=false (and no credentials) so callers refuse it instead of falling back.
- */
-function runtimeOf(row: typeof connections.$inferSelect): WhatsAppRuntimeCredentials | null {
-  if (row.status !== "active") return { connectionId: row.id, phoneNumberId: row.externalIdentity, accessToken: "", appSecret: "", verifyToken: null, active: false };
-  const creds = storedCredentials(row.credentialsCiphertext);
-  if (!creds || !("accessToken" in creds)) return null;
-  return { connectionId: row.id, phoneNumberId: row.externalIdentity, accessToken: creds.accessToken, appSecret: creds.appSecret, verifyToken: row.webhookVerifyToken, active: row.status === "active" };
+function whatsappRuntime(row: typeof connections.$inferSelect): WhatsAppRuntimeCredentials {
+  const creds = row.status === "active" ? storedCredentials(row.credentialsCiphertext) : null;
+  if (!creds || !("accessToken" in creds)) {
+    return { connectionId: row.id, phoneNumberId: row.externalIdentity, accessToken: "", appSecret: "", verifyToken: null, active: false };
+  }
+  return { connectionId: row.id, phoneNumberId: row.externalIdentity, accessToken: creds.accessToken, appSecret: creds.appSecret, verifyToken: row.webhookVerifyToken, active: true };
 }
 
-/** Credentials stored for a WhatsApp number, or null if it uses the deployment's environment. */
+/** Credentials stored for a WhatsApp number (null: no connection has this number). */
 export async function whatsappCredentialsByNumber(phoneNumberId: string): Promise<WhatsAppRuntimeCredentials | null> {
   const row = await byIdentity("whatsapp", phoneNumberId);
-  return row ? runtimeOf(row) : null;
+  return row ? whatsappRuntime(row) : null;
 }
 
 /** The connection a WhatsApp webhook URL points at (`/eve/v1/whatsapp?connection=<id>`). */
 export async function whatsappCredentialsByConnection(connectionId: string): Promise<WhatsAppRuntimeCredentials | null> {
   if (!/^[0-9a-f-]{36}$/.test(connectionId)) return null;
   const [row] = await db().select().from(connections).where(and(eq(connections.id, connectionId), eq(connections.platform, "whatsapp")));
-  return row ? runtimeOf(row) : null;
+  return row ? whatsappRuntime(row) : null;
+}
+
+export interface DiscordRuntimeCredentials {
+  connectionId: string;
+  applicationId: string;
+  displayName: string | null;
+  botToken: string;
+  publicKey: string | undefined;
+  active: boolean;
+}
+
+function discordRuntime(row: typeof connections.$inferSelect): DiscordRuntimeCredentials {
+  const creds = row.status === "active" ? storedCredentials(row.credentialsCiphertext) : null;
+  const ok = Boolean(creds && "botToken" in creds);
+  return {
+    connectionId: row.id,
+    applicationId: row.externalIdentity,
+    displayName: row.displayName,
+    botToken: ok && creds && "botToken" in creds ? creds.botToken : "",
+    publicKey: ok && creds && "botToken" in creds ? creds.publicKey : undefined,
+    active: ok,
+  };
+}
+
+/** Credentials stored for a Discord application (null: no connection has this app). */
+export async function discordCredentialsByApp(applicationId: string): Promise<DiscordRuntimeCredentials | null> {
+  const row = await byIdentity("discord", applicationId);
+  return row ? discordRuntime(row) : null;
+}
+
+/** The connection a forwarded Discord event names (`/eve/v1/discord?connection=<id>`). */
+export async function discordCredentialsByConnection(connectionId: string): Promise<DiscordRuntimeCredentials | null> {
+  if (!/^[0-9a-f-]{36}$/.test(connectionId)) return null;
+  const [row] = await db().select().from(connections).where(and(eq(connections.id, connectionId), eq(connections.platform, "discord")));
+  return row ? discordRuntime(row) : null;
+}
+
+/** Every Discord app the gateway process should be connected to right now. */
+export async function activeDiscordApps(): Promise<DiscordRuntimeCredentials[]> {
+  const rows = await db().select().from(connections).where(and(eq(connections.platform, "discord"), eq(connections.status, "active")));
+  return rows.map(discordRuntime).filter((c) => c.active);
 }

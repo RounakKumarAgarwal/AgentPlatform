@@ -2,7 +2,7 @@
 // filters by tenant and bot, so no caller can reach another tenant's data.
 import { and, desc, eq, sql, isNull } from "drizzle-orm";
 import { db, schema } from "./db/client.js";
-import { bootstrapSpec } from "./config.js";
+import { splitDiscordId, threadIdForDestination } from "./discord-apps.js";
 import type { TenantGrants } from "./db/schema.js";
 
 const { tenants, bots, connections, destinations, participants, conversations, messages, botContext, interactions } = schema;
@@ -30,57 +30,6 @@ function tsQuery(query: string) {
 }
 
 // ---------- Setup and settings ----------
-
-/** Creates or updates the tenant, bot and connections described in .env. Safe to run repeatedly. */
-export async function bootstrap(): Promise<{ tenantId: string; botId: string; connections: BotScope[] }> {
-  const spec = bootstrapSpec();
-  return db().transaction(async (tx) => {
-    const [tenant] = await tx
-      .insert(tenants)
-      .values({ slug: spec.tenantSlug, name: spec.tenantName })
-      .onConflictDoUpdate({ target: tenants.slug, set: { name: spec.tenantName } })
-      .returning();
-    // Settings and instructions are only seeded when the bot is first created.
-    const [bot] = await tx
-      .insert(bots)
-      .values({
-        tenantId: tenant.id,
-        slug: spec.botSlug,
-        name: spec.botName,
-        timezone: spec.botTimezone,
-        systemInstructions: spec.botSystemInstructions,
-        requireMention: spec.botRequireMention,
-      })
-      .onConflictDoUpdate({ target: [bots.tenantId, bots.slug], set: { name: spec.botName, timezone: spec.botTimezone } })
-      .returning();
-    if (spec.botSystemInstructions && !bot.systemInstructions) {
-      await tx.update(bots).set({ systemInstructions: spec.botSystemInstructions }).where(eq(bots.id, bot.id));
-    }
-    const scopes: BotScope[] = [];
-    for (const c of spec.connections) {
-      const [conn] = await tx
-        .insert(connections)
-        .values({ tenantId: tenant.id, botId: bot.id, platform: c.adapterName, adapterName: c.adapterName, externalIdentity: c.externalIdentity, credentialRef: c.credentialRef })
-        // Keep an existing row as it is: a provider may have revoked, rotated or replaced it in the
-        // dashboard, and re-running setup must not quietly undo that.
-        .onConflictDoUpdate({ target: [connections.platform, connections.externalIdentity], set: { platform: c.adapterName } })
-        .returning();
-      scopes.push({ tenantId: tenant.id, botId: bot.id, connectionId: conn.id });
-      // A destination belongs to the connection of the adapter named in its channel id.
-      for (const channelId of spec.providerDestinations.filter((d) => d.startsWith(`${c.adapterName}:`))) {
-        await tx
-          .insert(destinations)
-          .values({ tenantId: tenant.id, botId: bot.id, connectionId: conn.id, externalId: channelId, role: "provider" })
-          .onConflictDoUpdate({ target: [destinations.connectionId, destinations.externalId], set: { role: "provider" } });
-      }
-    }
-    // Optional first owners, so someone can sign in to the dashboard right away.
-    for (const email of spec.ownerEmails) {
-      await tx.insert(schema.tenantMembers).values({ tenantId: tenant.id, email, role: "owner" }).onConflictDoNothing();
-    }
-    return { tenantId: tenant.id, botId: bot.id, connections: scopes };
-  });
-}
 
 /** Bot settings combined with the tenant's grants: a feature is on only if both allow it. */
 export async function botSettings(scope: Owner) {
@@ -119,9 +68,14 @@ export async function updateTenantGrants(tenantId: string, changes: TenantGrants
 /** Which tenant/bot the connection behind an adapter belongs to (only active ones). */
 export async function scopeForAdapter(adapterName: string, threadId?: string): Promise<BotScope | null> {
   if (adapterName === "web") return null;
-  // A WhatsApp thread names its business number ("whatsapp:<phone number id>:<user>"), and each
-  // number is its own connection: the conversation belongs to that number's bot only.
-  const number = adapterName === "whatsapp" && threadId?.startsWith("whatsapp:") ? threadId.split(":")[1] : null;
+  // A WhatsApp thread names its business number ("whatsapp:<phone number id>:<user>") and a
+  // Discord thread its app ("discord:<app>~<server>:<channel>"). Each is its own connection, so
+  // the conversation belongs to that connection's bot only; a thread naming neither has no bot.
+  const identity =
+    adapterName === "whatsapp" ? (threadId?.startsWith("whatsapp:") ? threadId.split(":")[1] : null)
+    : adapterName === "discord" ? (threadId ? splitDiscordId(threadId).applicationId : null)
+    : undefined;
+  if (identity === null) return null;
   const [row] = await db()
     .select({ tenantId: connections.tenantId, botId: connections.botId, connectionId: connections.id })
     .from(connections)
@@ -130,7 +84,7 @@ export async function scopeForAdapter(adapterName: string, threadId?: string): P
       eq(connections.adapterName, adapterName),
       eq(connections.status, "active"),
       isNull(bots.archivedAt), // an archived bot answers nothing
-      ...(number ? [eq(connections.externalIdentity, number)] : []),
+      ...(identity ? [eq(connections.externalIdentity, identity)] : []),
     ));
   return row ?? null;
 }
@@ -171,6 +125,7 @@ export async function webChatScope(botId: string, authUserId: string, isPlatform
 }
 
 export async function isProviderDestination(scope: BotScope, channelId: string): Promise<boolean> {
+  channelId = splitDiscordId(channelId).plain; // linked channels are stored as Discord shows them
   const [row] = await db()
     .select({ id: destinations.id })
     .from(destinations)
@@ -188,8 +143,8 @@ export async function isProviderDestination(scope: BotScope, channelId: string):
 
 /** Where a question can be handed to right now: a provider destination on an active connection. */
 export async function providerRoutes(scope: Owner) {
-  return db()
-    .select({ externalId: destinations.externalId, adapterName: connections.adapterName })
+  const rows = await db()
+    .select({ externalId: destinations.externalId, adapterName: connections.adapterName, identity: connections.externalIdentity })
     .from(destinations)
     .innerJoin(connections, eq(connections.id, destinations.connectionId))
     .where(
@@ -200,6 +155,8 @@ export async function providerRoutes(scope: Owner) {
         eq(connections.status, "active"),
       ),
     );
+  // threadId: where the platform posts (a Discord channel id gains its app, see discord-apps.ts).
+  return rows.map((r) => ({ externalId: r.externalId, adapterName: r.adapterName, threadId: threadIdForDestination(r.adapterName, r.externalId, r.identity) }));
 }
 
 // ---------- People, conversations, messages ----------

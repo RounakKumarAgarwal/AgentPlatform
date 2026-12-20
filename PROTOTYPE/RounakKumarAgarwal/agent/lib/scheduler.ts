@@ -16,6 +16,7 @@
 import { and, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db, schema } from "./db/client.js";
 import type { CalendarRule } from "./db/schema.js";
+import { threadIdForDestination } from "./discord-apps.js";
 import { conversationForThread, upsertParticipant } from "./repo.js";
 import { calendarMinGapSeconds, isValidTimeZone, nextCalendarRun, nextIntervalRun, zonedTime } from "./schedule-time.js";
 import { turnAuth, type TurnAuth } from "./turn-auth.js";
@@ -352,20 +353,21 @@ async function runTarget(scheduleId: string, tenantId: string, botId: string, ev
   if (!bot) return { ok: false as const, error: "The bot is archived" };
   if (!s.destinationId) return { ok: false as const, error: "Its channel was unlinked; choose another channel" };
   const [dest] = await db()
-    .select({ externalId: destinations.externalId, role: destinations.role, connectionId: destinations.connectionId, adapterName: connections.adapterName, status: connections.status })
+    .select({ externalId: destinations.externalId, role: destinations.role, connectionId: destinations.connectionId, adapterName: connections.adapterName, status: connections.status, identity: connections.externalIdentity })
     .from(destinations)
     .innerJoin(connections, eq(connections.id, destinations.connectionId))
     .where(and(eq(destinations.id, s.destinationId), eq(destinations.botId, botId)));
   if (!dest) return { ok: false as const, error: "Its channel was unlinked; choose another channel" };
   if (dest.status !== "active") return { ok: false as const, error: "The channel's platform connection is not active" };
   const owner = { tenantId, botId, connectionId: dest.connectionId };
+  const threadId = threadIdForDestination(dest.adapterName, dest.externalId, dest.identity);
   // Post into the channel's existing conversation without changing it (a web chat stays a DM).
-  const conversation = await conversationForThread(owner, dest.adapterName, dest.externalId, dest.role === "provider" ? "provider_group" : "group");
+  const conversation = await conversationForThread(owner, dest.adapterName, threadId, dest.role === "provider" ? "provider_group" : "group");
   const kind = conversation.kind as "dm" | "group" | "provider_group";
   const participant = await upsertParticipant(owner, `schedule:${s.id}`, `Schedule: ${s.name}`);
   const auth = turnAuth({ ...owner, conversationId: conversation.id, participantId: participant.id, kind }, `schedule:${s.id}`);
   const text = (dueAt: Date, trigger: string) =>
     `Scheduled task "${s.name}" (${trigger.startsWith("event:") ? `triggered by ${trigger.split(":")[1].replace("_", " ")}` : `due ${dueAt.toISOString()}`}). ` +
     `No person is waiting for a reply in this conversation: do the task and post the result here.\n\nTask: ${s.prompt}`;
-  return { ok: true as const, target: { adapterName: dest.adapterName, threadId: dest.externalId }, auth, text };
+  return { ok: true as const, target: { adapterName: dest.adapterName, threadId }, auth, text };
 }

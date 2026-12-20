@@ -1,6 +1,6 @@
 # Agent Platform: prototype by Rounak Kumar Agarwal (GSoC 2027)
 
-An independent implementation of the [Agent Platform specification](https://github.com/everhush/AgentPlatform/blob/main/docs/spec.md): a shared platform where organizations run AI bots in their chat apps. The first test case is a support bot ("Front Desk") on Discord and WhatsApp.
+An independent implementation of the [Agent Platform specification](https://github.com/everhush/AgentPlatform/blob/main/docs/spec.md): a shared platform where organizations run AI bots in their chat apps. The first test case is a front-desk bot that a tenant sets up and connects to its own Discord and WhatsApp accounts. The platform ships no organization's knowledge and no messaging accounts or credentials: everything a bot knows and every account it speaks through comes from the tenant.
 
 People ask in DMs, channels or threads. The bot answers from what the provider's team told it. When it can't answer, it hands the question to the provider's team (a private group, or a staff member's direct chat) **without blocking the conversation**, and routes the team's answer back to the person who asked. Nothing in the core is specific to one platform: it uses only what EVE's Chat SDK channel gives every adapter.
 
@@ -13,7 +13,7 @@ People ask in DMs, channels or threads. The bot answers from what the provider's
 | Showcase video | _link to be added_ |
 | Live demo | _URL to be added_ |
 | Tested live | **Discord**: DMs, group channel and provider channel, full loop including the team's answer reaching the asker. **WhatsApp** (Meta test number, published app): inbound messages, handoff to Discord `#maintainers`, team answer matched and the reply generated and sent to Meta; outbound delivery to the phone is blocked by Meta (see below). Real model (Gemini via its OpenAI-compatible API); local K3s cluster deployed by Argo CD, webhook exposed through a temporary tunnel. |
-| Tests | `npm run test:isolation` (conversation, shared-context, cross-tenant and per-user web chat isolation, against PostgreSQL); `npm run test:browser` (16 browser checks with screenshots in [`docs/browser-evidence/`](docs/browser-evidence)); `npm run test:ai-provider` and `tests/browser/ai_provider.py` (per-bot AI provider, screenshots in [`docs/evidence/issue-17/`](docs/evidence/issue-17)); `npm run test:connections` and `tests/browser/connections.py` (provider identities, screenshots in [`docs/evidence/issue-3/`](docs/evidence/issue-3)); all run in GitHub Actions (`.github/workflows/ci.yml`) |
+| Tests | `npm run test:isolation` (conversation, shared-context, cross-tenant and per-user web chat isolation, against PostgreSQL); `npm run test:browser` (16 browser checks with screenshots in [`docs/browser-evidence/`](docs/browser-evidence)); `npm run test:ai-provider` and `tests/browser/ai_provider.py` (per-bot AI provider, screenshots in [`docs/evidence/issue-17/`](docs/evidence/issue-17)); `npm run test:connections` and `tests/browser/connections.py` (provider identities, screenshots in [`docs/evidence/issue-3/`](docs/evidence/issue-3)); `npm run test:tenant-credentials` (two tenants' Discord apps side by side, no fallback credentials); all run in GitHub Actions (`.github/workflows/ci.yml`) |
 
 **Implemented**
 - Discord and WhatsApp Business adapters through EVE's `chatSdkChannel`; a platform-neutral gateway (tenant/bot scope from the connection, canonical persistence, inbound dedup, mention setting).
@@ -24,7 +24,8 @@ People ask in DMs, channels or threads. The bot answers from what the provider's
 - Web app (one app, role-scoped): Google sign-in (Better Auth); tenant self-registration; tenant dashboard with bots, members and roles (owner / admin / member); bot settings and instructions with grant-gated toggles; connections (revoke/reactivate) and linked channels with provider destinations; shared context; handed-off requests; an encrypted, write-only bot secret vault (`KEY=VALUE`, all conversations or selected destinations).
 - Built-in **Chat view** per bot through `@chat-adapter/web` on the same `chatSdkChannel`: streamed replies, saved history per user, refresh for answers that arrive later, read-aloud with the browser's own voice, phone and desktop layouts.
 - Platform administration: tenants and capability grants (revoking a grant switches the feature off on every bot), and a **Users** page with search, tenant and role filters, pagination, counts and **Copy visible emails**.
-- Provider-owned platform identities (Channels tab): a provider connects its own WhatsApp Business number or Discord bot. Credentials are checked with Meta's or Discord's API first, stored encrypted and never shown again; they can be rotated (same identity), replaced (a new identity, history kept, old conversations not moved), revoked and reactivated. One adapter serves every WhatsApp number with that number's own token, app secret and webhook link, so changes apply without a restart.
+- Provider-owned platform identities (Channels tab): a provider connects its own WhatsApp Business number or Discord bot. Credentials are checked with Meta's or Discord's API first, stored encrypted and never shown again; they can be rotated (same identity), replaced (a new identity, history kept, old conversations not moved), revoked and reactivated. One adapter serves every WhatsApp number with that number's own token, app secret and webhook link, and one serves every Discord app with that app's own token (the gateway process keeps one live Discord connection per app and picks up changes within 30 seconds), so changes apply without a restart.
+- **No bundled accounts or credentials:** a new deployment has no tenants, bots, Discord bot or WhatsApp number. Messaging credentials exist only per connection, entered by the tenant. A connection without valid credentials, or a revoked or replaced one, neither receives nor sends; nothing falls back to a deployment-wide credential, and events are only accepted for the connection whose credentials signed them (each Discord thread id names its app: `discord:<app>~<server>:<channel>`).
 - **Scheduler** (bot → **Schedules**, owners/admins manage, members view): one-time, calendar (daily/weekly/monthly/yearly at a local time, any IANA timezone, DST-safe), interval, and event schedules ("when a question is handed to the team / answered"). Each run asks the bot's own EVE agent to do the stored task in one of its linked channels and posts the reply there. Schedules and every run are stored in PostgreSQL; EVE's minute schedule (`agent/schedules/dispatcher.ts`) drives a durable dispatcher with duplicate prevention, missed-run policy after downtime, overlap skipping, bounded retries, lease recovery after restarts, per-tenant fairness and run-time rechecks (paused, archived bot, unlinked channel). Per-bot and deployment-wide limits (`CHATBOT_MAX_ACTIVE_SCHEDULES`, `CHATBOT_MAX_TOTAL_ACTIVE_SCHEDULES`, `CHATBOT_MIN_SCHEDULE_INTERVAL_SECONDS`) are checked atomically; tenant overrides only with the platform admin's grant.
 - Tenant and bot hygiene: a person can't register two tenants with the same name, and a tenant can't have two bots with the same name. A bot can be **archived** (Settings → Archive bot, owners/admins): it stops answering on every platform and leaves the bot list, keeping all its settings, context, connections and history; **Restore bot** brings it back.
 - Per-bot AI provider: a bot can use its own OpenAI-compatible endpoint, model and encrypted API key, tested before it is saved; it replaces the shared `CHATBOT_AI_CONFIG` for that bot, never falls back silently, and removing it restores the shared one.
@@ -37,7 +38,6 @@ People ask in DMs, channels or threads. The bot answers from what the provider's
 **Not yet implemented** (honest status)
 - WhatsApp outbound delivery on a verified business account (see above); a stable public HTTPS deployment (VPS) instead of the temporary tunnel.
 - The trusted API executor that will use vault secrets, platform task workers and outbox, attachments retention, and speech-to-text (voice input needs a server transcription provider; replies can already be read aloud).
-- Several Discord bots per deployment: Discord bots added in the dashboard are verified and stored, but the deployment still listens with its own Discord bot only (Discord delivers messages over one live connection per bot token). WhatsApp numbers added in the dashboard work fully.
 - Buildah image builds (the cluster image is built with the Dockerfile).
 
 **AI usage:** built with help from Claude (Anthropic) for code generation and review. I directed the design against the specification, reviewed the code and tested it locally and on Discord.
@@ -86,9 +86,9 @@ Browser  ──/eve/v1/web (later)───────────────�
 | `agent/instructions/10-runtime.ts` | Per-turn system text: `CHATBOT_CONTEXT`, the bot's own instructions, time, and the conversation's role. |
 | `agent/tools/*.ts` | The tools the AI can call (below). Each file is one tool. |
 | `agent/hooks/persist-replies.ts` | Saves each agent reply in the conversation. |
-| `gateway/discord-gateway.ts` | The Discord adapter's own listener: Discord delivers messages only over a WebSocket, so this keeps one open and forwards events to the EVE server. |
-| `scripts/bootstrap.ts` | `npm run setup`: runs migrations and creates the tenant/bot/connection from `.env`. |
-| `scripts/bot-settings.ts` | `npm run bot:settings`: view or change bot settings from the command line (the dashboard does the same). |
+| `gateway/discord-gateway.ts` | The Discord adapter's own listener: Discord delivers messages only over a WebSocket, so this keeps one open per connected Discord app and forwards each app's events to the EVE server. |
+| `agent/lib/discord-apps.ts`, `agent/lib/whatsapp-numbers.ts` | Serve every tenant's Discord app and WhatsApp number from one adapter each, with that connection's own credentials; no fallback. |
+| `scripts/setup.ts` | `npm run setup`: applies the database migrations (nothing else is created). |
 | `Dockerfile`, `deploy/` | Kubernetes deployment (see below). |
 | `drizzle/` | Generated SQL migrations. |
 | `tests/isolation.mts` | Checks that private answers and history never leak between conversations, tenants or web chat users. |
@@ -96,6 +96,7 @@ Browser  ──/eve/v1/web (later)───────────────�
 | `agent/schedules/dispatcher.ts` | EVE's minute schedule that runs one dispatcher pass. |
 | `tests/scheduler.mts` | Scheduler: DST, limits under concurrency, missed runs, retries, restart recovery, overlap, fencing, run-time rechecks, events, fairness. |
 | `tests/archive.mts` | Duplicate tenant/bot names refused; an archived bot answers nothing and keeps its history; restore. |
+| `tests/tenant-credentials.mts` | Two tenants' Discord apps in one channel, inbound attribution by token, outbound with each app's own token, revoked or credential-less connections refused, no deployment credentials read. |
 | `tests/connections.mts` | Provider identities: verification, encryption, one identity per bot, per-number credentials (also concurrently), webhook signature/number checks, rotate, replace, revoke, other tenants. |
 | `tests/ai-provider.mts` | Per-bot AI provider: invalid settings refused, key encrypted and never returned, model calls really go to the bot's endpoint, rotation, other tenants, failure without fallback, removal. |
 | `tests/browser/` | Browser checks of the dashboards and Chat view (seeded test accounts, a mock model); writes `docs/browser-evidence/`. |
@@ -131,19 +132,11 @@ Browser  ──/eve/v1/web (later)───────────────�
 
 ## Settings
 
-**Deployment-wide** (environment variables, see `.env.example`): `CHATBOT_CONTEXT`, `CHATBOT_AI_CONFIG`, `CHATBOT_MODEL_CONTEXT_WINDOW`, scheduler limits, database, Discord and WhatsApp credentials.
+**Deployment-wide** (environment variables, see `.env.example`): `CHATBOT_CONTEXT`, `CHATBOT_AI_CONFIG`, `CHATBOT_MODEL_CONTEXT_WINDOW`, scheduler limits, database, Google sign-in, platform admin emails. No messaging credentials: tenants connect their own accounts in the dashboard.
 
-**Per bot** (database; managed in the dashboard's Settings tab, or with the command below): mention required (default on), attachments, voice input, internet access, instructions, timezone. A feature works only if the tenant's grant **and** the bot's toggle are both on.
+**Per bot** (database; managed in the dashboard's Settings tab): mention required (default on), attachments, voice input, internet access, instructions, timezone. A feature works only if the tenant's grant **and** the bot's toggle are both on.
 
 **Per-bot AI provider** (dashboard → bot → **AI provider**, owners and admins): an OpenAI-compatible base URL, optional model and optional API key. **Test and save** sends a real request first and saves only if it works; the key is encrypted and never shown again (leave the field empty to keep it; a new host needs the key again). While set, it replaces `CHATBOT_AI_CONFIG` for that bot only; if it stops working the bot's turns fail visibly instead of falling back. **Use shared configuration** removes it.
-
-```bash
-npm run bot:settings                                         # show
-npm run bot:settings -- requireMention=false                 # answer untagged group questions
-npm run bot:settings -- grant.attachments=true attachmentsEnabled=true
-# in the Kubernetes cluster, run it inside the server pod:
-kubectl exec -n agent-platform deploy/agent-platform -- npm run bot:settings -- requireMention=false
-```
 
 ## Run it locally (Kubernetes)
 
@@ -151,7 +144,7 @@ Everything runs in a local Kubernetes cluster, the same way it will on a server 
 Requirements: Docker Desktop (running), Node.js 24+, Git Bash on Windows. `k3d` and `kubectl` are downloaded automatically if missing.
 
 ```bash
-cp .env.example .env        # fill in Discord/WhatsApp, AI and bot values
+cp .env.example .env        # fill in the AI endpoint, Google sign-in and platform admin emails
 git push                    # Argo CD deploys deploy/ from GitHub, so push changes to deploy/ first
 npm run k8s:up              # one command: cluster, image, Argo CD, CloudNativePG, database, app
 npm run k8s:down            # stop (data kept); add -- --delete to remove the cluster
@@ -164,6 +157,8 @@ What `npm run k8s:up` does:
 4. Argo CD deploys, in order: the **Gateway API** definitions → **Traefik** (Gateway API controller) and the **CloudNativePG** operator → the PostgreSQL cluster → the app (setup Job, EVE server, Discord gateway, web app, Gateway and HTTPRoute at http://localhost:8080).
 5. Waits until everything is healthy, then prints how to see logs and the Argo CD UI.
 
+**First run:** open http://localhost:8080, sign in with Google, register a tenant and create a bot. Then, in the bot's **Channels** tab, connect your own Discord app and/or WhatsApp number (setup below) and link the team channel where questions are handed over.
+
 Run it again after changing code: it rebuilds the image and redeploys. If the repo is private, put a read-only GitHub token in `GITOPS_TOKEN`.
 
 ### Deployment files
@@ -172,7 +167,7 @@ Run it again after changing code: it rebuilds the image and redeploys. If the re
 | `Dockerfile` | One image for every workload. |
 | `deploy/argocd/apps/` | Argo CD apps with sync waves: Gateway API definitions (−3), Traefik and CloudNativePG (−2), database (−1), platform (0). |
 | `deploy/database/` | The CloudNativePG `Cluster` (PostgreSQL on a persistent volume). |
-| `deploy/base/` | Setup Job (migrations + bot setup), EVE server, Discord gateway, web app, default config, and `routes.yaml` (Gateway API `Gateway` + `HTTPRoute`). |
+| `deploy/base/` | Setup Job (database migrations), EVE server, Discord gateway, web app, default config, and `routes.yaml` (Gateway API `Gateway` + `HTTPRoute`). |
 | `deploy/overlays/local/` | Local cluster settings. A `vps` overlay comes next. |
 | `scripts/k8s-up.sh`, `k8s-down.sh`, `k8s-env.mjs` | The one-command start/stop and the `.env` → ConfigMap/Secret step. |
 
@@ -182,22 +177,23 @@ For quick debugging you can run the server on your machine against the cluster's
 `kubectl scale -n agent-platform deploy/agent-platform deploy/discord-gateway --replicas=0`.
 
 ### Discord bot setup
-1. Developer Portal → your app → **Bot**: copy the token to `DISCORD_BOT_TOKEN`. Enable the **Message Content** and **Server Members** intents.
-2. **General Information**: copy the Application ID and Public Key.
-3. Invite the bot with the `bot` scope and: View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Read Message History.
-4. Make a private `#maintainers` channel and add the bot. Right-click the server icon → **Copy Server ID**, and the channel → **Copy Channel ID**, then set `BOOTSTRAP_PROVIDER_DESTINATIONS=discord:<server id>:<channel id>`.
+Each tenant uses its own Discord application:
+1. [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot**: reset and copy the token. Enable the **Message Content** and **Server Members** intents.
+2. Invite the bot with the `bot` scope and: View Channels, Send Messages, Send Messages in Threads, Create Public Threads, Read Message History.
+3. Dashboard → bot → **Channels** → **Connect a platform identity** → Discord: paste the token. Discord confirms the application; the platform stores the token encrypted and starts listening within 30 seconds.
+4. Make a private `#maintainers` channel and add the bot. Right-click the server icon → **Copy Server ID**, and the channel → **Copy Channel ID** (Developer Mode on), then link `discord:<server id>:<channel id>` as a **provider** channel.
 
 ### WhatsApp Business setup
-**From the dashboard (each provider, their own number):** bot → **Channels** → **Connect a platform identity** → WhatsApp: enter the phone number id, a permanent access token and the app secret. After Meta confirms the number, the row shows the **webhook link and verify token** to paste into Meta's webhook settings (steps 4–4c below still apply to the Meta app). The deployment-wide `WHATSAPP_*` variables below remain as the default number.
+**From the dashboard (each provider, their own number):** bot → **Channels** → **Connect a platform identity** → WhatsApp: enter the phone number id, a permanent access token and the app secret. After Meta confirms the number, the row shows the **webhook link and verify token** to paste into Meta's webhook settings (steps 4–4c below still apply to the Meta app). There is no deployment-wide number.
 
 1. [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Create App** (Business) → add **WhatsApp**.
 2. **WhatsApp → API Setup**: copy the **Phone Number ID** and **Access Token**; add your own number as a test recipient.
 3. **App Settings → Basic**: copy the **App Secret**. Choose any random **Verify Token**.
-4. Meta needs a public HTTPS address for the webhook: a server deployment, or for a local test a temporary tunnel (`cloudflared tunnel --url http://localhost:8080`, not part of the project). In **Use cases → Customize → Production setup → Configure Webhooks**, set `https://<your host>/eve/v1/whatsapp` as the Callback URL with your Verify Token, and subscribe to **messages**.
+4. Meta needs a public HTTPS address for the webhook: a server deployment, or for a local test a temporary tunnel (`cloudflared tunnel --url http://localhost:8080`, not part of the project). In **Use cases → Customize → Production setup → Configure Webhooks**, set the webhook link shown for your number in the dashboard (`https://<your host>/eve/v1/whatsapp?connection=<id>`) as the Callback URL with the verify token shown there, and subscribe to **messages**.
 4a. Use a permanent token: Business settings → System users → add an admin system user, assign the app and the WhatsApp account, and generate a token that never expires (`whatsapp_business_messaging`, `whatsapp_business_management`). The token on the API Setup page expires after about a day.
 4b. Subscribe the app to the WhatsApp Business Account, or real messages never reach the webhook: `curl -X POST "https://graph.facebook.com/v25.0/<WABA id>/subscribed_apps" -H "Authorization: Bearer <token>"`.
 4c. Publish the app (App settings → Basic needs a privacy policy URL, category and icon). Outbound messages also need a verified business; without it Meta accepts but does not deliver them (error 131031).
-5. For WhatsApp handoffs to a staff member: `BOOTSTRAP_PROVIDER_DESTINATIONS=whatsapp:<phone number id>:<staff number, digits only>`. WhatsApp only lets a business message someone who wrote to it in the last 24 hours, so the staff member messages the bot first; if they haven't, the handoff fails honestly.
+5. For WhatsApp handoffs to a staff member, link `whatsapp:<phone number id>:<staff number, digits only>` as a provider channel. WhatsApp only lets a business message someone who wrote to it in the last 24 hours, so the staff member messages the bot first; if they haven't, the handoff fails honestly.
 
 ## What to test
 1. **Team gives info.** In `#maintainers`: *"@bot Remember: the weekly sync is every Saturday 8pm IST on Google Meet."* → saved.
@@ -215,7 +211,7 @@ For quick debugging you can run the server on your machine against the cluster's
 
 ## Roadmap
 1. VPS deployment: K3s on a server with the same manifests, an image registry, and database backups.
-2. Trusted API executor using the vault; several Discord bots per deployment; speech-to-text.
+2. Trusted API executor using the vault; speech-to-text.
 3. WhatsApp outbound on a verified business account.
 4. Tasks and outbox; owner-initiated messages.
 
@@ -223,7 +219,7 @@ For quick debugging you can run the server on your machine against the cluster's
 
 ```bash
 # 1. PostgreSQL with a database, and in .env: AUTH_DEV_PASSWORD_LOGIN=true, VAULT_KEY=<any long string>,
-#    PLATFORM_ADMIN_EMAILS=admin@example.test, BOOTSTRAP_TENANT_OWNER_EMAILS=owner@example.test,
+#    PLATFORM_ADMIN_EMAILS=admin@example.test (tests/browser/seed.sh creates the test tenant and accounts),
 #    CHATBOT_AI_CONFIG={"base_url":"http://localhost:4010/v1","model":"mock"}
 npm run setup
 npm run mock-llm &          # stand-in model

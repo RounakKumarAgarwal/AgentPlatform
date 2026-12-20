@@ -61,7 +61,6 @@ const connB = addB.ok ? addB.connectionId : "";
 // ---------- Runtime: each number sends with its own credentials ----------
 const adapter = serveManyNumbers(
   createWhatsAppAdapter({ accessToken: "env-token", appSecret: "env-secret", phoneNumberId: "9990009", verifyToken: "env-verify", apiUrl: `${MOCK}/wa`, userName: "Test" }),
-  "9990009",
 );
 await adapter.postMessage("whatsapp:1110001:15550001", "hello from A");
 const sentA = await lastSent();
